@@ -53,6 +53,20 @@ async function assertPublicHost(url: URL, deps: ConvertDeps) {
   if (addresses.some(isPrivateHost)) throw new Failure("private");
 }
 
+function decodeBody(bytes: Uint8Array, contentType: string): string {
+  // 헤더의 charset을 먼저 보고, 없으면 HTML 앞부분의 <meta> 선언을 본다.
+  const head = new TextDecoder("latin1").decode(bytes.subarray(0, 2048));
+  const label =
+    contentType.match(/charset=["']?([\w-]+)/i)?.[1] ??
+    head.match(/<meta[^>]+charset=["']?([\w-]+)/i)?.[1] ??
+    "utf-8";
+  try {
+    return new TextDecoder(label).decode(bytes);
+  } catch {
+    return new TextDecoder().decode(bytes);
+  }
+}
+
 async function readLimited(res: Response, maxBytes: number): Promise<string> {
   const declared = Number(res.headers.get("content-length"));
   if (declared > maxBytes) throw new Failure("toolarge");
@@ -70,7 +84,7 @@ async function readLimited(res: Response, maxBytes: number): Promise<string> {
     }
     chunks.push(value);
   }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  return decodeBody(Buffer.concat(chunks), res.headers.get("content-type") ?? "");
 }
 
 async function fetchHtml(start: string, deps: ConvertDeps): Promise<string> {

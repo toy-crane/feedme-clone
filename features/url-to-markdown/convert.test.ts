@@ -148,4 +148,20 @@ describe("convertUrl", () => {
     );
     expect(r).toEqual({ ok: false, code: "nocontent" });
   });
+
+  test("EUC-KR 등 UTF-8이 아닌 인코딩도 선언된 charset으로 읽는다", async () => {
+    const euckr = new Uint8Array([0xb0, 0xa1, 0xb3, 0xaa, 0xb4, 0xd9]); // 가나다
+    const head = new TextEncoder().encode(
+      '<html><head><meta charset="euc-kr"><title>'
+    );
+    const tail = new TextEncoder().encode(
+      "</title></head><body><article><p>본문 문단이 충분히 길어야 추출됩니다. 이 문장은 길이를 채우기 위한 문장입니다 정말로요.</p></article></body></html>"
+    );
+    const body = new Uint8Array([...head, ...euckr, ...tail]);
+    const r = await convertUrl(
+      "https://kr.example.com/",
+      deps(async () => new Response(body, { headers: { "content-type": "text/html" } }))
+    );
+    expect(r.ok && r.title).toBe("가나다");
+  });
 });
