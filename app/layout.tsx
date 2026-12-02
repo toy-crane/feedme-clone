@@ -36,11 +36,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-4 pb-24 sm:px-6">
             <header className="flex items-center justify-between gap-3 py-3">
-              <Link href="/" className="flex items-center gap-2 text-sm font-semibold">
-                <span className="grid size-7 place-items-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
+              <Link href="/" className="flex shrink-0 items-center gap-2 text-sm font-semibold">
+                <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
                   md
                 </span>
-                URL → Markdown
+                {/* 좁은 화면에서는 저장한 글 링크가 들어갈 자리를 위해 글자를 숨긴다. */}
+                <span className="whitespace-nowrap max-sm:sr-only">URL → Markdown</span>
               </Link>
               <div className="flex items-center gap-1">
                 <AuthNav />

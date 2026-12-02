@@ -1,6 +1,11 @@
-import { Converter } from "@/features/url-to-markdown/ui/converter";
+import { createClient } from "@/lib/supabase/server";
 
-export default function Home() {
+import { HomeConverter } from "./home-converter";
+
+export default async function Home() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+
   return (
     <main className="flex flex-col gap-5">
       <div>
@@ -12,7 +17,7 @@ export default function Home() {
           ChatGPT·Claude로 바로 열 수도 있어요.
         </p>
       </div>
-      <Converter />
+      <HomeConverter userId={data?.claims?.sub ?? null} />
     </main>
   );
 }

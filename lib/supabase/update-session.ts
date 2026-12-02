@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED_PATHS = ["/settings"];
+import { isProtectedPath } from "./protected-paths";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -32,11 +32,8 @@ export async function updateSession(request: NextRequest) {
   const isSignedIn = Boolean(data?.claims);
 
   const { pathname, search } = request.nextUrl;
-  const isProtected = PROTECTED_PATHS.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`),
-  );
 
-  if (!isSignedIn && isProtected) {
+  if (!isSignedIn && isProtectedPath(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";
     url.search = `?next=${encodeURIComponent(pathname + search)}`;
