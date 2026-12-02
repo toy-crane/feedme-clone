@@ -9,6 +9,12 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
     passWithNoTests: true,
+    // `bunx vitest run --coverage`로 잰다. 앱 소스 전체를 대상으로 하고 테스트 파일만 뺀다.
+    coverage: {
+      provider: "v8",
+      include: ["app/**", "components/**", "features/**", "lib/**", "proxy.ts"],
+      exclude: ["**/*.test.{ts,tsx}"],
+    },
     exclude: [
       "node_modules/**",
       ".next/**",

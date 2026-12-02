@@ -75,3 +75,11 @@ test("삭제에 실패하면 실패를 알리고 글은 그대로 둔다", async
   expect(onDeleted).not.toHaveBeenCalled();
   expect(toast.success).not.toHaveBeenCalled();
 });
+
+test("labeled이면 '삭제' 글자가 있는 버튼으로 같은 확인을 묻는다", () => {
+  render(<DeletePostButton id={7} title={title} labeled onDeleted={vi.fn()} />);
+  const button = screen.getByRole("button", { name: `${title} 삭제` });
+  expect(button).toHaveTextContent("삭제");
+  fireEvent.click(button);
+  expect(screen.getByRole("alertdialog")).toHaveTextContent("이 글을 지울까요?");
+});
