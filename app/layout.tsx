@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
+import Link from "next/link";
 import "./globals.css";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
+import { AuthNav } from "@/features/auth/ui/auth-nav";
+import { ThemeToggle } from "@/features/url-to-markdown/ui/theme-toggle";
 import { cn } from "@/lib/utils";
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
@@ -31,7 +34,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          {children}
+          <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-4 pb-24 sm:px-6">
+            <header className="flex items-center justify-between gap-3 py-3">
+              <Link href="/" className="flex items-center gap-2 text-sm font-semibold">
+                <span className="grid size-7 place-items-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
+                  md
+                </span>
+                URL → Markdown
+              </Link>
+              <div className="flex items-center gap-1">
+                <AuthNav />
+                <ThemeToggle />
+              </div>
+            </header>
+            {children}
+          </div>
           <Toaster closeButton />
         </ThemeProvider>
       </body>
