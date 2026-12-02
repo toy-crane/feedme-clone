@@ -1,0 +1,752 @@
+<!--
+  prototype shell: the review chrome every prototype starts from.
+
+  Keep this comment in the prototype you grow from here: it is the contract,
+  and later turns work from that file rather than from this one.
+
+  Contract (extend product screens; keep the review shell):
+  - Product:  .sh-stage contains only end-user product UI. Keep review notes,
+               rationale, instructions, and approval controls in conversation.
+  - Screens:  <section data-screen="slug" data-title="Label"> inside .sh-stage.
+               The selector, arrow keys, and #hash routing build themselves.
+               Use one option per product destination or distinct surface,
+               named by its product role. Keep baselines, variants, comparison
+               labels, steps, indexes, and progress out of names and states.
+               Links may use href="#slug".
+  - States:   "Default" is automatic. A screen declares only representative
+               presets in data-states="Empty,Error". Use natural, screen-specific
+               names. Reserve presets for important multi-step results, forced
+               data or errors, or materially different structure; keep one-click
+               and transient states as interactions. Use data-when="Empty" on
+               preset-only elements. Call prototypeShell.setState("Name") on
+               entry and setState("Default") on exit, including when repeated
+               actions cross a preset condition.
+  - Viewport: "vp (m)" cycles full / 390 / 768. The 390 preset is a
+               fixed-height, internally scrolling phone frame. Start a
+               mobile-first prototype by adding class="sh-vp-390" to <body>
+               (or a bootstrap classList.add before the chrome script runs).
+  - Pinning:  keep in-frame bars (tab bars, CTAs) inside the phone with
+               position: sticky; position: fixed pins to the browser window.
+  - Tokens:   replace the project-tokens block with project tokens copied
+               verbatim. Map differing names to --background, --foreground, and
+               --font afterwards; replace network fonts with a system stack and
+               note that substitution. Without a design system, keep this
+               palette as the finished style. When the project ships dark
+               tokens, copy them under .sh-theme-dark, which the shell sets
+               on both the root element and body, so :root.sh-theme-dark and
+               body.sh-theme-dark work too. A .dark class or a
+               prefers-color-scheme media query copied verbatim would follow
+               the reviewer's system instead of the toggle.
+  - Theme:    the light / dark switch (t) changes the product surface only.
+               It appears only when a .sh-theme-dark rule declares dark tokens,
+               so a prototype without them carries no theme control. Prototypes
+               always load light; the review bar keeps its own dark styling in
+               both themes so it still reads as chrome.
+  - Placeholders: .wf-pic stands in for pictures the prototype has no real
+               files for. Use real text everywhere text belongs.
+
+  - Chrome:   Keep exactly the screen selector, selected-screen state selector,
+               viewport cycle, and theme toggle.
+
+  Self-contained by design: no build, no framework, no network.
+
+  Project notes (this prototype):
+  - Tokens are copied from app/globals.css (:root and .dark -> .sh-theme-dark).
+  - The project loads Inter/Geist from Google Fonts; replaced here by a system
+    stack (--font).
+  - Dummy data only. Any URL typed into the converter returns the same
+    "Quick Start" result.
+-->
+<meta charset="utf-8">
+<title>저장한 글 프로토타입</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* ── project tokens: copied from app/globals.css ── */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --radius: 0.625rem;
+    --font: ui-sans-serif, system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .sh-theme-dark {
+    color-scheme: dark;
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+  }
+
+  /* ── review chrome (sh-*): keep; extend product styles elsewhere ── */
+  * { box-sizing: border-box }
+  body {
+    margin: 0; padding: 0 0 40px;
+    background: var(--background, #f6f6f6); color: var(--foreground, #3a3a3a);
+    font-family: var(--font, system-ui, sans-serif);
+  }
+  .sh-bar {
+    position: sticky; top: 0; z-index: 999;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 8px 12px; background: #191a1c; color: #d7d7d7;
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .sh-bar b, .sh-control-label { color: #8a8f98; font-weight: 500 }
+  .sh-control { display: inline-flex; gap: 5px; align-items: center }
+  .sh-bar button {
+    border: 1px solid #3a3d42; background: none; color: inherit;
+    font: inherit; padding: 2px 9px; border-radius: 99px; cursor: pointer;
+  }
+  .sh-bar select {
+    width: 170px; border: 1px solid #3a3d42; background: #232428; color: inherit;
+    font: inherit; padding: 3px 28px 3px 9px; border-radius: 7px; cursor: pointer;
+    color-scheme: dark;
+  }
+  #sh-screen { width: 190px }
+  .sh-bar button.on { background: #d7d7d7; color: #191a1c; border-color: #d7d7d7 }
+  .sh-theme { display: inline-flex; border: 1px solid #3a3d42; border-radius: 99px; overflow: hidden }
+  .sh-theme button { border: 0; border-radius: 0; padding: 2px 10px }
+  .sh-spacer { flex: 1 }
+  .sh-stage { max-width: 960px; margin: 0 auto; padding: 12px 16px 0 }
+  [hidden] { display: none !important }
+
+  /* viewport presets */
+  .sh-vp-390 .sh-stage {
+    max-width: 390px; background: var(--background, #f6f6f6);
+    border: 10px solid #191a1c; border-radius: 28px;
+    padding: 16px 12px; height: min(844px, calc(100dvh - 52px));
+    overflow-y: auto; margin-top: 12px;
+  }
+  .sh-vp-768 .sh-stage {
+    max-width: 768px; border: 1px solid #c4c4c4; border-radius: 12px;
+    padding: 16px; margin-top: 12px;
+  }
+
+  /* placeholders */
+  .wf-pic  { border-radius: 4px; background:
+             repeating-linear-gradient(45deg, #e9e9e9, #e9e9e9 6px, #f2f2f2 6px, #f2f2f2 12px) }
+  .sh-theme-dark .wf-pic { background: repeating-linear-gradient(45deg,
+             color-mix(in srgb, var(--foreground) 16%, transparent) 0 6px,
+             color-mix(in srgb, var(--foreground) 8%, transparent) 6px 12px) }
+
+  /* ── product styles (shadcn look, project tokens) ── */
+  .sh-stage { container-type: inline-size }
+  .page { position: relative; min-height: calc(100dvh - 150px); font-size: 1rem; line-height: 1.5; color: var(--foreground) }
+  .app { max-width: 48rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem }
+  .ic { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none }
+  .app-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem 0 }
+  .brand { display: flex; flex: none; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 600; color: inherit; text-decoration: none; white-space: nowrap }
+  .brand-mark { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: calc(var(--radius) * .8); background: var(--primary); color: var(--primary-foreground); font-size: .75rem; font-weight: 700 }
+  .nav { display: flex; align-items: center; gap: .25rem }
+  h1.title { margin: 0; font-size: 1.875rem; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; word-break: keep-all }
+  .lede { margin: .5rem 0 0; color: var(--muted-foreground); line-height: 1.65; word-break: keep-all }
+  h2.sub { margin: 0; font-size: 1.5rem; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; text-wrap: balance }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .375rem; height: 2rem; padding: 0 .75rem; border: 1px solid transparent; border-radius: var(--radius); background: var(--primary); color: var(--primary-foreground); font: inherit; font-size: .875rem; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; text-decoration: none }
+  .btn:hover { background: color-mix(in oklab, var(--primary) 85%, transparent) }
+  .btn.outline { background: var(--background); border-color: var(--border); color: var(--foreground) }
+  .btn.outline:hover, .btn.ghost:hover { background: var(--muted) }
+  .btn.ghost { background: transparent; color: var(--foreground) }
+  .btn.ghost.current { background: var(--muted) }
+  .btn.danger { background: var(--destructive); color: #fff }
+  .btn.danger:hover { background: color-mix(in oklab, var(--destructive) 88%, black) }
+  .btn.danger-soft { background: color-mix(in oklab, var(--destructive) 10%, transparent); color: var(--destructive) }
+  .btn.danger-soft:hover { background: color-mix(in oklab, var(--destructive) 20%, transparent) }
+  .btn.lg { height: 2.5rem; padding: 0 1.1rem }
+  .btn.sm { height: 1.75rem; padding: 0 .65rem; font-size: .8rem }
+  .btn.icon { width: 2rem; padding: 0 }
+  .btn.icon-sm { width: 1.75rem; height: 1.75rem; padding: 0 }
+  .btn:disabled { opacity: .55; cursor: default; pointer-events: none }
+  .btn:focus-visible, .input:focus-visible, .select:focus-visible, .row-main:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent) }
+
+  .input { width: 100%; height: 2.5rem; padding: 0 .75rem; border: 1px solid var(--input); border-radius: var(--radius); background: transparent; color: inherit; font: inherit; font-size: .875rem }
+  .input::placeholder { color: var(--muted-foreground) }
+  .input:disabled { opacity: .5 }
+  .select { appearance: none; height: 1.75rem; min-width: 8rem; padding: 0 1.75rem 0 .65rem; border: 1px solid var(--input); border-radius: var(--radius); background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right .45rem center; color: inherit; font: inherit; font-size: .8rem; cursor: pointer }
+  .select option { background: var(--popover); color: var(--popover-foreground) }
+  .field { position: relative; flex: 1; min-width: 0 }
+  .field .input { padding-right: 2.5rem }
+  .field .clear { position: absolute; top: 50%; right: .25rem; transform: translateY(-50%); display: none; color: var(--muted-foreground) }
+  .field .input:not(:placeholder-shown):not(:disabled) ~ .clear { display: inline-flex }
+  .form { display: flex; gap: .5rem }
+
+  .card { display: flex; flex-direction: column; gap: 1.25rem; padding: 1.25rem; border-radius: calc(var(--radius) * 1.4); background: var(--card); color: var(--card-foreground); box-shadow: 0 0 0 1px var(--border) }
+  .card h2 { margin: 0; font-size: 1.125rem; font-weight: 500 }
+  .card p.desc { margin: .25rem 0 0; font-size: .875rem; color: var(--muted-foreground) }
+  .grid2 { display: grid; gap: .5rem }
+  .label { font-size: .875rem; font-weight: 500 }
+  .center-note { text-align: center; font-size: .875rem; color: var(--muted-foreground); margin: 0 }
+  .center-note a { color: var(--foreground); text-decoration: underline; text-underline-offset: 4px }
+  .narrow { max-width: 26rem; width: 100%; margin: 0 auto }
+
+  .alert { display: grid; grid-template-columns: auto 1fr; column-gap: .625rem; align-items: start; padding: .625rem .875rem; border: 1px solid var(--border); border-radius: var(--radius); font-size: .875rem }
+  .alert.destructive { color: var(--destructive); background: var(--card) }
+  .alert .ic { margin-top: .15rem }
+  .alert b { display: block; font-weight: 500 }
+  .alert span { display: block; color: color-mix(in oklab, var(--destructive) 80%, transparent) }
+
+  .skel { background: var(--muted); border-radius: calc(var(--radius) * .8); animation: pulse 1.6s ease-in-out infinite }
+  @keyframes pulse { 50% { opacity: .5 } }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  .spin { animation: spin 1s linear infinite }
+
+  .result { display: flex; flex-direction: column; gap: 1rem }
+  .result-head { display: flex; align-items: flex-start; gap: 1rem }
+  .result-head .info { flex: 1; min-width: 0 }
+  .author { margin: .375rem 0 0; font-size: .875rem; color: var(--muted-foreground) }
+  .meta-line { margin: .375rem 0 0; font-size: .875rem; color: var(--muted-foreground); display: flex; flex-wrap: wrap; gap: 0 .35rem; align-items: baseline }
+  .meta-line a { color: inherit; text-decoration: underline; text-underline-offset: 4px }
+  .actions { display: flex; gap: .5rem; flex-shrink: 0 }
+  .menu-wrap { position: relative }
+  .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 14rem; padding: 4px; border-radius: var(--radius); background: var(--popover); color: var(--popover-foreground); box-shadow: 0 0 0 1px var(--border), 0 8px 24px oklch(0 0 0 / .14) }
+  .menu .ml { display: flex; justify-content: space-between; gap: .75rem; padding: 6px 8px; font-size: .75rem; color: var(--muted-foreground) }
+  .menu .ml em { font-style: normal; color: var(--foreground) }
+  .menu hr { border: 0; height: 1px; margin: 4px -4px; background: var(--border) }
+  .mi { display: flex; align-items: center; gap: .5rem; width: 100%; padding: 6px 8px; border: 0; border-radius: calc(var(--radius) * .6); background: none; color: inherit; font: inherit; font-size: .875rem; text-align: left; cursor: pointer }
+  .mi:hover, .mi:focus-visible { outline: none; background: var(--accent) }
+  .mi .ic { margin-left: auto; color: var(--muted-foreground) }
+  .picker { display: flex; flex-direction: column; gap: .5rem }
+  .picker .row1 { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; font-size: .875rem; color: var(--muted-foreground) }
+  .picker .hint { margin: 0; font-size: .75rem; color: var(--muted-foreground) }
+  .md { display: flex; flex-direction: column; gap: 1rem; font-size: 1rem; line-height: 1.75; overflow-wrap: anywhere }
+  .md p, .md h3, .md ul, .md pre { margin: 0 }
+  .md h3 { margin-top: .5rem; font-size: 1.25rem; line-height: 1.4; font-weight: 600 }
+  .md ul { padding-left: 1.5rem; list-style: disc }
+  .md code { font-family: var(--mono); font-size: .9em; padding: .1rem .25rem; border-radius: calc(var(--radius) * .6); background: var(--muted) }
+  .md pre { overflow-x: auto; padding: 1rem; border-radius: var(--radius); background: var(--muted); font-size: .875rem; line-height: 1.6 }
+  .md pre code { padding: 0; background: none }
+  .md blockquote { margin: 0; padding-left: 1rem; border-left: 2px solid var(--border); color: var(--muted-foreground) }
+
+  .list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem }
+  .count { font-size: .875rem; color: var(--muted-foreground) }
+  .list { margin: 0; padding: 0; list-style: none; border-radius: calc(var(--radius) * 1.4); box-shadow: 0 0 0 1px var(--border); overflow: hidden }
+  .row { display: flex; align-items: center; gap: .5rem; padding-right: .5rem }
+  .row + .row { border-top: 1px solid var(--border) }
+  .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .25rem; padding: .875rem 0 .875rem 1rem; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer }
+  .row:hover { background: var(--muted) }
+  .row-title { font-size: .9375rem; font-weight: 500; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: balance }
+  .row-meta { font-size: .8125rem; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .empty { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 3rem 1rem; text-align: center; border: 1px dashed var(--border); border-radius: calc(var(--radius) * 1.4) }
+  .empty .badge { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--radius); background: var(--muted); color: var(--foreground) }
+  .empty .badge .ic { width: 1.25rem; height: 1.25rem }
+  .empty h2 { margin: 0; font-size: 1.125rem; font-weight: 500 }
+  .empty p { margin: .25rem 0 0; font-size: .875rem; color: var(--muted-foreground); max-width: 22rem; line-height: 1.6; word-break: keep-all }
+  .back { display: inline-flex; align-items: center; gap: .375rem; align-self: flex-start; margin-left: -.5rem }
+
+  .dlg-back { position: absolute; inset: 0; z-index: 30; background: oklch(0 0 0 / .5) }
+  .dlg { position: sticky; top: 6rem; width: min(24rem, calc(100% - 2rem)); margin: 6rem auto 0; padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; border-radius: calc(var(--radius) * 1.4); background: var(--popover); color: var(--popover-foreground); box-shadow: 0 0 0 1px var(--border) }
+  .dlg h2 { margin: 0; font-size: 1.0625rem; font-weight: 500 }
+  .dlg p { margin: .375rem 0 0; font-size: .875rem; color: var(--muted-foreground); line-height: 1.6; overflow-wrap: anywhere }
+  .dlg .foot { display: flex; justify-content: flex-end; gap: .5rem }
+
+  .toast-host { position: sticky; bottom: 1rem; height: 0; z-index: 50 }
+  .toast { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .625rem; width: max-content; max-width: calc(100% - 1rem); padding: .75rem 1rem; border-radius: var(--radius); background: var(--popover); color: var(--popover-foreground); box-shadow: 0 0 0 1px var(--border), 0 8px 24px oklch(0 0 0 / .14); font-size: .8125rem }
+  .toast.error .ic { color: var(--destructive) }
+
+  @container (max-width: 520px) {
+    h1.title { font-size: 1.5rem }
+    .nav { gap: 0 }
+    .nav .btn.sm { padding: 0 .5rem }
+    h2.sub { font-size: 1.375rem }
+    .result-head { flex-direction: column; gap: .75rem }
+    .result-head .actions { width: 100% }
+    .result-head .actions > *, .result-head .actions .menu-wrap > .btn { flex: 1 }
+    .result-head .actions .menu-wrap { flex: 1 }
+    .result-head .actions .menu-wrap > .btn { width: 100% }
+    .brand-text { display: none }
+    .form .btn { padding: 0 .85rem }
+    .list-head { align-items: center }
+  }
+</style>
+
+<header class="sh-bar">
+  <b>proto</b>
+  <label class="sh-control"><span class="sh-control-label">screen</span><select id="sh-screen"></select></label>
+  <span class="sh-spacer"></span>
+  <label class="sh-control"><span class="sh-control-label">state</span><select id="sh-state"></select></label>
+  <button id="sh-vp">vp: full (m)</button>
+  <div class="sh-theme" id="sh-theme" role="group" aria-label="theme (t)" hidden>
+    <button data-theme="light">light</button><button data-theme="dark">dark</button>
+  </div>
+</header>
+
+<main class="sh-stage">
+
+  <!-- 1. 변환 결과 (홈) -->
+  <section data-screen="home" data-title="변환 결과" data-states="결과 없음,로그아웃,저장 실패">
+    <div class="page"><div class="app">
+      <div data-app-header></div>
+      <div>
+        <h1 class="title">웹 페이지를 Markdown으로 바꿔 LLM에 바로 넘기세요</h1>
+        <p class="lede">URL을 붙여 넣으면 본문만 뽑아 Markdown으로 보여 드려요. 복사하거나 파일로 받고, ChatGPT·Claude로 바로 열 수도 있어요.</p>
+      </div>
+      <form class="form" data-convert-form autocomplete="off" novalidate>
+        <div class="field">
+          <input class="input" data-component="Input" data-url type="text" inputmode="url" placeholder="https://example.com/article" aria-label="웹 페이지 URL">
+          <button type="button" class="btn ghost icon-sm clear" data-act="clear" aria-label="지우기" title="지우기"><i data-ic="x"></i></button>
+        </div>
+        <button class="btn lg" data-component="Button" data-convert-btn type="submit">변환</button>
+      </form>
+      <div class="result" data-skeleton hidden aria-busy="true">
+        <div style="display:flex;flex-direction:column;gap:.75rem"><div class="skel" style="height:1.75rem;width:75%" data-component="Skeleton"></div><div class="skel" style="height:1rem;width:25%"></div></div>
+        <div class="skel" style="height:8rem"></div>
+        <div style="display:flex;flex-direction:column;gap:.75rem"><div class="skel" style="height:.875rem"></div><div class="skel" style="height:.875rem;width:92%"></div><div class="skel" style="height:.875rem;width:60%"></div></div>
+      </div>
+      <article class="result" data-when="Default,로그아웃,저장 실패">
+        <div class="result-head">
+          <div class="info"><h2 class="sub">Quick Start</h2></div>
+          <div class="actions">
+            <button class="btn outline" data-component="Button" data-save data-act="save"></button>
+            <div class="menu-wrap" data-export-menu></div>
+          </div>
+        </div>
+        <div class="picker" data-prompt-picker></div>
+        <div class="md" data-quick-body></div>
+      </article>
+    </div></div>
+  </section>
+
+  <!-- 2. 로그인 -->
+  <section data-screen="login" data-title="로그인">
+    <div class="page"><div class="app">
+      <div data-app-header></div>
+      <div class="narrow" data-component="Card">
+        <div class="card">
+          <div><h2>로그인</h2><p class="desc">이메일과 비밀번호로 로그인하세요.</p></div>
+          <form class="grid2" style="gap:1.25rem" data-login-form>
+            <div class="grid2"><label class="label" for="em">이메일</label><input class="input" data-component="Input" id="em" type="email" value="reader@example.com" placeholder="you@example.com"></div>
+            <div class="grid2"><label class="label" for="pw">비밀번호</label><input class="input" data-component="Input" id="pw" type="password" value="password123"></div>
+            <button class="btn lg" data-component="Button" type="submit" style="width:100%">로그인</button>
+            <p class="center-note">계정이 없나요? <a href="#login" data-inert>가입하기</a></p>
+          </form>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 3. 저장한 글 목록 -->
+  <section data-screen="saved" data-title="저장한 글 목록" data-states="Empty,불러오기 실패,삭제 실패">
+    <div class="page"><div class="app">
+      <div data-app-header data-active="saved"></div>
+      <div class="list-head">
+        <h1 class="title" style="font-size:1.875rem">저장한 글</h1>
+        <span class="count" data-count data-when="Default,삭제 실패"></span>
+      </div>
+      <ul class="list" data-list data-when="Default,삭제 실패"></ul>
+      <div class="alert destructive" data-when="불러오기 실패" role="alert" data-component="Alert">
+        <i data-ic="alert"></i>
+        <div><b>저장한 글을 불러오지 못했어요</b><span>잠시 뒤에 다시 시도해 주세요.</span></div>
+      </div>
+      <div class="empty" data-when="Empty" data-component="new:Empty">
+        <span class="badge"><i data-ic="bookmark"></i></span>
+        <div><h2>아직 저장한 글이 없어요</h2><p>변환한 글에서 저장을 누르면 여기에 모여요.</p></div>
+        <a class="btn" data-component="Button" href="#home" data-act="to-home">변환하러 가기</a>
+      </div>
+    </div>
+    <div class="dlg-back" data-dialog hidden></div>
+    </div>
+  </section>
+
+  <!-- 4. 저장한 글 열기 -->
+  <section data-screen="post" data-title="저장한 글 열기" data-states="찾을 수 없음,삭제 실패">
+    <div class="page"><div class="app">
+      <div data-app-header></div>
+      <a class="btn ghost sm back" data-component="Button" href="#saved"><i data-ic="arrow-left"></i>저장한 글</a>
+      <article class="result" data-when="Default,삭제 실패">
+        <div class="result-head">
+          <div class="info"><h2 class="sub" data-p-title></h2><p class="meta-line" data-p-meta></p></div>
+          <div class="actions">
+            <button class="btn outline" data-component="Button" data-act="delete-open"><i data-ic="trash"></i>삭제</button>
+            <div class="menu-wrap" data-export-menu></div>
+          </div>
+        </div>
+        <div class="picker" data-prompt-picker></div>
+        <div class="md" data-p-body></div>
+      </article>
+      <div class="empty" data-when="찾을 수 없음" data-component="new:Empty">
+        <span class="badge"><i data-ic="bookmark"></i></span>
+        <div><h2>찾을 수 없는 글이에요</h2><p>지웠거나 내 계정에 없는 글이에요.</p></div>
+        <a class="btn" data-component="Button" href="#saved">저장한 글로 돌아가기</a>
+      </div>
+    </div>
+    <div class="dlg-back" data-dialog hidden></div>
+    </div>
+  </section>
+
+  <div class="toast-host"><div class="toast" data-component="Sonner" data-toast hidden role="status"></div></div>
+</main>
+
+<script>
+  const stage = document.querySelector('.sh-stage');
+  const screens = [...stage.querySelectorAll('[data-screen]')];
+  const screenSelect = document.getElementById('sh-screen');
+  const stateSelect = document.getElementById('sh-state');
+  const vpBtn = document.getElementById('sh-vp');
+  const themeCtl = document.getElementById('sh-theme');
+  const themeBtns = [...themeCtl.querySelectorAll('button')];
+  let current = null;
+  let currentStates = [];
+
+  screens.forEach(s => {
+    const option = document.createElement('option');
+    option.textContent = s.dataset.title || s.dataset.screen;
+    option.value = s.dataset.screen;
+    screenSelect.append(option);
+  });
+  screenSelect.onchange = () => show(screenSelect.value);
+
+  function show(slug) {
+    current = screens.find(s => s.dataset.screen === slug) || screens[0];
+    screens.forEach(s => s.hidden = s !== current);
+    screenSelect.value = current.dataset.screen;
+    history.replaceState(null, '', '#' + current.dataset.screen);
+    buildStates();
+  }
+
+  function buildStates() {
+    const declared = (current.dataset.states || '').split(',').map(x => x.trim()).filter(Boolean);
+    currentStates = ['Default', ...declared.filter(name => name !== 'Default')];
+    stateSelect.innerHTML = '';
+    currentStates.forEach(name => {
+      const option = document.createElement('option');
+      option.textContent = name;
+      option.value = name;
+      stateSelect.append(option);
+    });
+    applyState('Default');
+  }
+
+  function applyState(name) {
+    const active = currentStates.includes(name) ? name : 'Default';
+    current.querySelectorAll('[data-when]').forEach(el => {
+      el.hidden = !el.dataset.when.split(',').map(x => x.trim()).includes(active);
+    });
+    stateSelect.value = active;
+  }
+  stateSelect.onchange = () => applyState(stateSelect.value);
+
+  window.prototypeShell = {
+    showScreen: show,
+    setState: applyState,
+    getScreen: () => current?.dataset.screen,
+    getState: () => stateSelect.value
+  };
+
+  const VPS = ['full', '390', '768'];
+  let vp = VPS.find(v => document.body.classList.contains('sh-vp-' + v)) || 'full';
+  function applyVp() {
+    VPS.forEach(v => document.body.classList.toggle('sh-vp-' + v, v === vp && v !== 'full'));
+    vpBtn.textContent = 'vp: ' + vp + ' (m)';
+    vpBtn.classList.toggle('on', vp !== 'full');
+  }
+  vpBtn.onclick = () => { vp = VPS[(VPS.indexOf(vp) + 1) % VPS.length]; applyVp(); };
+  applyVp();
+
+  const hasDark = [...document.styleSheets].some(sheet => {
+    try {
+      return [...sheet.cssRules].some(rule => (rule.selectorText || '')
+        .split(',').some(part => /\.sh-theme-dark$/.test(part.trim())));
+    } catch { return false }
+  });
+  let dark = false;
+  function applyTheme() {
+    document.documentElement.classList.toggle('sh-theme-dark', dark);
+    document.body.classList.toggle('sh-theme-dark', dark);
+    themeBtns.forEach(b => b.classList.toggle('on', (b.dataset.theme === 'dark') === dark));
+  }
+  themeCtl.hidden = !hasDark;
+  themeBtns.forEach(b => b.onclick = () => { dark = b.dataset.theme === 'dark'; applyTheme(); });
+  applyTheme();
+
+  addEventListener('keydown', e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const i = screens.indexOf(current);
+    if (e.key === 'ArrowRight') show(screens[(i + 1) % screens.length].dataset.screen);
+    if (e.key === 'ArrowLeft') show(screens[(i - 1 + screens.length) % screens.length].dataset.screen);
+    if (e.key === 'm') vpBtn.click();
+    if (e.key === 't' && !themeCtl.hidden) { dark = !dark; applyTheme(); }
+  });
+
+  addEventListener('hashchange', () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+</script>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const P = {
+    bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+    'bookmark-check': '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><path d="m9 10 2 2 4-4"/>',
+    check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+    chevron: '<path d="m6 9 6 6 6-6"/>',
+    copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+    ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    err: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+    'arrow-left': '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+    loader: '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'
+  };
+  const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+  $$('[data-ic]').forEach(el => el.outerHTML = ic(el.dataset.ic));
+
+  const QUICK = {
+    id: 'quick-start', title: 'Quick Start', author: '', url: 'https://react.dev/learn', saved: '12월 2일',
+    body: `<p>이 글은 React로 화면을 만들 때 매일 쓰게 되는 개념을 한 번에 훑어봅니다. 컴포넌트를 만들고 겹쳐 쓰는 일부터 시작합니다.</p>
+      <h3>컴포넌트 만들기</h3>
+      <p>React 앱은 컴포넌트로 이뤄집니다. 컴포넌트는 자기만의 로직과 모양을 가진 화면 조각이고, 버튼 하나일 수도 페이지 전체일 수도 있습니다.</p>
+      <pre><code>function MyButton() {
+  return (
+    &lt;button&gt;I'm a button&lt;/button&gt;
+  );
+}</code></pre>
+      <h3>이 글에서 다루는 것</h3>
+      <ul><li>컴포넌트를 만들고 겹쳐 쓰는 법</li><li>마크업과 스타일을 더하는 법</li><li>조건과 목록을 그리는 법</li><li>이벤트에 반응해 화면을 바꾸는 법</li></ul>`
+  };
+  const app = {
+    loggedIn: true, saved: false, busy: false, next: null, pending: null, openId: 'personal-wiki',
+    posts: [
+      { id: 'personal-wiki', title: 'Notes on keeping a personal wiki', author: 'Ji-woo Han', url: 'https://notes.jiwoohan.dev/personal-wiki', saved: '12월 1일',
+        body: `<p>개인 위키를 삼 년째 쓰면서 남은 규칙은 세 가지입니다. 하나, 폴더로 나누지 않고 링크로 잇는다. 둘, 글 하나는 한 가지 생각만 담는다. 셋, 일주일에 한 번은 아무것도 더하지 않고 읽기만 한다.</p>
+          <h3>링크가 폴더보다 오래 가는 이유</h3>
+          <p>폴더는 글을 쓰는 순간의 분류를 굳힙니다. 링크는 나중에 생각이 바뀌어도 글을 옮기지 않고 관계만 고치면 됩니다.</p>
+          <blockquote>정리는 저장할 때가 아니라 다시 읽을 때 일어난다.</blockquote>
+          <ul><li>제목은 주장 한 문장으로 쓴다</li><li>출처 링크는 글 맨 위에 둔다</li><li>빈 링크도 지우지 않고 남겨 둔다</li></ul>` },
+      { id: 'rsc-bundle', title: '서버 컴포넌트는 언제 클라이언트 번들을 줄여 줄까: 실제 앱 세 곳에서 측정한 결과', author: '김서연', url: 'https://blog.seoyeon-kim.dev/rsc-bundle-size', saved: '11월 28일',
+        body: `<p>서버 컴포넌트를 도입하면 번들이 줄어든다고 하지만, 줄어드는 정도는 앱마다 크게 달랐습니다. 세 앱에서 같은 방법으로 측정한 숫자를 정리했습니다.</p>
+          <h3>측정 방법</h3>
+          <p>각 앱의 라우트 열두 개를 골라 첫 로드 때 내려받는 자바스크립트 크기를 gzip 기준으로 쟀습니다. 라이브러리 교체나 코드 정리는 같은 기간에 하지 않았습니다.</p>
+          <ul><li>앱 A: 문서 사이트, 라우트당 평균 38% 감소</li><li>앱 B: 대시보드, 평균 9% 감소</li><li>앱 C: 편집기, 거의 변화 없음</li></ul>
+          <p>상호작용이 적고 데이터를 읽어 보여 주기만 하는 화면일수록 효과가 컸습니다.</p>` },
+      { id: 'writing-log', title: 'The Unreasonable Effectiveness of Writing Things Down: Notes From Ten Years of Keeping a Public Engineering Log', author: 'Marcus Delacroix-Whitfield', url: 'https://engineering-log.example.org/2026/writing-things-down', saved: '11월 19일',
+        body: `<p>For ten years I have kept a public log of what broke, what I tried, and what finally worked. Most entries are a few lines long. The few that mattered were the ones I could find again.</p>
+          <h3>What a good entry contains</h3>
+          <ul><li>The symptom, in the words I used at the time</li><li>The wrong turns, because they are the useful part</li><li>The fix, with the exact command or diff</li></ul>
+          <pre><code>$ git bisect start HEAD v2.4.0
+$ git bisect run ./scripts/repro.sh</code></pre>
+          <p>The habit costs about ten minutes a day and has paid for itself many times over.</p>` }
+    ]
+  };
+  const domain = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+  const rowMeta = p => [p.author, domain(p.url), p.saved].filter(Boolean).join(' · ');
+  const scr = () => prototypeShell.getScreen();
+  const st = () => prototypeShell.getState();
+  const screenEl = () => $(`[data-screen="${scr()}"]`);
+  const openPost = () => app.posts.find(p => p.id === app.openId);
+
+  /* toast */
+  let tt;
+  function toast(msg, kind = 'success') {
+    const t = $('[data-toast]');
+    t.className = 'toast ' + kind;
+    t.innerHTML = ic(kind === 'error' ? 'err' : 'check') + `<span>${esc(msg)}</span>`;
+    t.hidden = false;
+    clearTimeout(tt);
+    tt = setTimeout(() => t.hidden = true, 3200);
+  }
+
+  /* shared fragments */
+  const PROMPTS = [['none', '없음'], ['summarize', '요약해줘'], ['translate', '한국어로 번역해줘'], ['explain', '쉽게 설명해줘'], ['custom', '직접 입력']];
+  const menuHTML = `<button class="btn" data-component="DropdownMenu" data-act="toggle-menu" aria-haspopup="menu" aria-expanded="false">내보내기${ic('chevron')}</button>
+    <div class="menu" role="menu" hidden>
+      <div class="ml"><span>LLM으로 열기</span><em data-preview></em></div>
+      <button class="mi" role="menuitem" data-act="chatgpt">ChatGPT로 열기${ic('ext')}</button>
+      <button class="mi" role="menuitem" data-act="claude">Claude로 열기${ic('ext')}</button>
+      <hr>
+      <button class="mi" role="menuitem" data-act="copy">복사하기${ic('copy')}</button>
+      <button class="mi" role="menuitem" data-act="download">.md 다운로드${ic('download')}</button>
+    </div>`;
+  const pickerHTML = `<div class="row1"><span>LLM에 넘길 프롬프트</span>
+      <select class="select" data-component="Select" data-prompt aria-label="LLM에 넘길 프롬프트">${PROMPTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
+    <div hidden data-custom><input class="input" data-component="Input" data-custom-input placeholder="예: 핵심만 세 줄로 정리해줘" aria-label="직접 입력 프롬프트" style="height:2.25rem">
+      <p class="hint" style="margin-top:.375rem">이번 한 번만 쓰이고 저장하지 않아요. ChatGPT·Claude로 열 때 본문 앞에 붙어요.</p></div>`;
+  $$('[data-export-menu]').forEach(el => el.innerHTML = menuHTML);
+  $$('[data-prompt-picker]').forEach(el => el.innerHTML = pickerHTML);
+  $('[data-quick-body]').innerHTML = QUICK.body;
+
+  function headerHTML(active) {
+    const nav = app.loggedIn
+      ? `<a class="btn ghost sm ${active === 'saved' ? 'current' : ''}" data-component="Button" href="#saved">저장한 글</a><a class="btn ghost sm" data-component="Button" href="#" data-inert>설정</a><button class="btn ghost sm" data-component="Button" data-act="signout">로그아웃</button>`
+      : `<a class="btn ghost sm" data-component="Button" href="#login">로그인</a>`;
+    return `<header class="app-header"><a class="brand" href="#home" data-act="to-home"><span class="brand-mark">md</span><span class="brand-text">URL → Markdown</span></a><div class="nav">${nav}<button class="btn ghost icon-sm" data-act="theme" aria-label="테마 바꾸기">${ic('moon')}</button></div></header>`;
+  }
+
+  /* rendering */
+  function renderAll() {
+    $$('[data-app-header]').forEach(el => el.innerHTML = headerHTML(el.dataset.active));
+    const save = $('[data-save]');
+    save.disabled = app.saved;
+    save.innerHTML = app.saved ? ic('bookmark-check') + '저장됨' : ic('bookmark') + '저장';
+    $('[data-list]').innerHTML = app.posts.map(p => `<li class="row"><button class="row-main" data-open="${p.id}"><span class="row-title">${esc(p.title)}</span><span class="row-meta">${esc(rowMeta(p))}</span></button><button class="btn ghost icon" data-del="${p.id}" aria-label="${esc(p.title)} 삭제" title="삭제">${ic('trash')}</button></li>`).join('');
+    $('[data-count]').textContent = app.posts.length + '개';
+    const p = openPost();
+    if (p) {
+      $('[data-p-title]').textContent = p.title;
+      $('[data-p-meta]').innerHTML = [p.author ? `<span>${esc(p.author)}</span>` : '', `<a href="#" data-inert>${esc(domain(p.url))}</a>`, `<span>${esc(p.saved)}에 저장</span>`].filter(Boolean).join('<span aria-hidden="true">·</span>');
+      $('[data-p-body]').innerHTML = p.body;
+    }
+    const busy = app.busy, btn = $('[data-convert-btn]'), input = $('[data-url]');
+    btn.disabled = busy; input.disabled = busy;
+    btn.innerHTML = busy ? ic('loader', 'spin') + '변환 중' : '변환';
+    $('[data-skeleton]').hidden = !busy;
+    $$('.menu-wrap').forEach(w => updatePreview(w.closest('[data-screen]')));
+  }
+
+  /* state sync */
+  let lastKey = '';
+  function sync() {
+    closeMenus(); closeDialog();
+    const s = scr(), state = st();
+    if (s === 'home') {
+      if (state === '로그아웃') app.loggedIn = false;
+      else if (state === 'Default' || state === '저장 실패') app.loggedIn = true;
+    }
+    if ((s === 'saved' || s === 'post') && !app.loggedIn) { app.next = s; return go('login'); }
+    const key = s + '|' + state;
+    if (key !== lastKey) { if (s === 'home') app.saved = false; lastKey = key; }
+    if (s === 'saved' && state !== 'Empty' && state !== '불러오기 실패' && !app.posts.length) prototypeShell.setState('Empty');
+    if (s === 'post' && !openPost() && state !== '찾을 수 없음') prototypeShell.setState('찾을 수 없음');
+    if (s === 'home') {
+      const input = $('[data-url]');
+      if (!app.busy) {
+        if (state === '결과 없음') input.value = '';
+        else if (!input.value) input.value = 'https://react.dev/learn';
+      }
+    }
+    renderAll();
+  }
+  function go(slug, state) {
+    prototypeShell.showScreen(slug);
+    if (state) prototypeShell.setState(state);
+    sync();
+  }
+  stateSelect.addEventListener('change', sync);
+  screenSelect.addEventListener('change', sync);
+  addEventListener('hashchange', sync);
+  addEventListener('keydown', e => { if (/Arrow/.test(e.key)) setTimeout(sync, 0); });
+
+  /* menus */
+  function closeMenus() { $$('.menu').forEach(m => m.hidden = true); $$('[aria-expanded]').forEach(b => b.setAttribute('aria-expanded', 'false')); }
+  function promptLabel(root) {
+    const v = $('[data-prompt]', root).value;
+    if (v === 'custom') { const t = $('[data-custom-input]', root).value.trim(); return t.length > 14 ? t.slice(0, 14) + '…' : t; }
+    return v === 'none' ? '' : PROMPTS.find(p => p[0] === v)[1];
+  }
+  function updatePreview(root) { if (root) $('[data-preview]', root).textContent = promptLabel(root); }
+  document.addEventListener('change', e => {
+    if (e.target.matches('[data-prompt]')) {
+      const root = e.target.closest('[data-screen]');
+      $('[data-custom]', root).hidden = e.target.value !== 'custom';
+      updatePreview(root);
+    }
+  });
+  document.addEventListener('input', e => { if (e.target.matches('[data-custom-input]')) updatePreview(e.target.closest('[data-screen]')); });
+
+  /* delete dialog */
+  function closeDialog() { $$('[data-dialog]').forEach(d => { d.hidden = true; d.innerHTML = ''; }); app.pending = null; }
+  function askDelete(id) {
+    const p = app.posts.find(x => x.id === id); if (!p) return;
+    closeDialog(); app.pending = id;
+    const d = $('[data-dialog]', screenEl());
+    d.innerHTML = `<div class="dlg" role="alertdialog" aria-label="글 삭제 확인" data-component="new:AlertDialog"><div><h2>이 글을 지울까요?</h2><p>「${esc(p.title)}」 글을 저장한 글에서 지워요. 되돌릴 수 없어요.</p></div><div class="foot"><button class="btn outline" data-component="Button" data-act="cancel-delete">취소</button><button class="btn danger" data-component="Button" data-act="confirm-delete">삭제</button></div></div>`;
+    d.hidden = false;
+  }
+  function confirmDelete() {
+    const id = app.pending, s = scr(), failing = st() === '삭제 실패';
+    closeDialog();
+    if (failing) return toast('지우지 못했어요. 잠시 뒤에 다시 시도해 주세요.', 'error');
+    app.posts = app.posts.filter(p => p.id !== id);
+    toast('삭제했어요');
+    if (s === 'post') return go('saved');
+    if (!app.posts.length) prototypeShell.setState('Empty');
+    renderAll();
+  }
+
+  /* clicks */
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.menu-wrap')) closeMenus();
+    if (e.target.matches('.dlg-back')) return closeDialog();
+    const a = e.target.closest('[data-act],[data-open],[data-del],[data-inert]');
+    if (!a) return;
+    if (a.matches('[data-inert]')) return e.preventDefault();
+    if (a.dataset.open) { app.openId = a.dataset.open; return go('post'); }
+    if (a.dataset.del) return askDelete(a.dataset.del);
+    const title = scr() === 'post' ? openPost()?.title : QUICK.title;
+    switch (a.dataset.act) {
+      case 'to-home': e.preventDefault(); return go('home', '결과 없음');
+      case 'theme': return $('#sh-theme button:not(.on)')?.click();
+      case 'signout': app.loggedIn = false; app.next = null; return go('home', '결과 없음');
+      case 'clear': $('[data-url]').value = ''; return go('home', '결과 없음');
+      case 'save':
+        if (!app.loggedIn) { app.next = 'home'; return go('login'); }
+        if (st() === '저장 실패') return toast('저장하지 못했어요. 잠시 뒤에 다시 시도해 주세요.', 'error');
+        app.posts = [{ ...QUICK, saved: '12월 2일' }, ...app.posts.filter(p => p.url !== QUICK.url)];
+        app.saved = true; renderAll(); return toast('저장했어요');
+      case 'toggle-menu': {
+        const menu = $('.menu', a.parentElement), open = menu.hidden;
+        closeMenus(); menu.hidden = !open; a.setAttribute('aria-expanded', String(open));
+        if (open) $('.mi', menu).focus();
+        return;
+      }
+      case 'chatgpt': closeMenus(); return toast('ChatGPT 새 탭을 열었어요');
+      case 'claude': closeMenus(); return toast('Claude 새 탭을 열었어요');
+      case 'copy': closeMenus(); return toast('복사했어요');
+      case 'download': closeMenus(); return toast(`${title}.md 파일을 저장했어요`);
+      case 'delete-open': return askDelete(app.openId);
+      case 'cancel-delete': return closeDialog();
+      case 'confirm-delete': return confirmDelete();
+    }
+  });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenus(); closeDialog(); } });
+
+  /* forms */
+  $('[data-convert-form]').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!$('[data-url]').value.trim() || app.busy) return;
+    app.busy = true; go('home', '결과 없음');
+    setTimeout(() => { app.busy = false; go('home', app.loggedIn ? 'Default' : '로그아웃'); }, 700);
+  });
+  $('[data-login-form]').addEventListener('submit', e => {
+    e.preventDefault();
+    app.loggedIn = true;
+    const n = app.next; app.next = null;
+    if (n === 'saved' || n === 'post') go(n); else go('home', '결과 없음');
+  });
+
+  sync();
+})();
+</script>
