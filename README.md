@@ -8,13 +8,20 @@
 
 ## 기술 스택
 
-Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · shadcn/ui · Bun · Vitest · Playwright
+Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · shadcn/ui · Supabase(Auth, Postgres) · Bun · Vitest · Playwright
 
 ## 시작하기
 
 ```bash
 bun install
 bun dev
+```
+
+로그인과 저장한 글 기능을 쓰려면 `.env.local`에 Supabase 프로젝트 값이 필요합니다(커밋하지 않습니다). 이 파일이 없으면 인증이 필요한 화면은 동작하지 않습니다. 이유와 범위는 [docs/decisions/auth.md](docs/decisions/auth.md)를 참고하세요.
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
 ```
 
 [http://localhost:3000](http://localhost:3000)에서 결과를 확인할 수 있습니다.
@@ -30,6 +37,7 @@ bun dev
 | `bun run typecheck` | `tsc --noEmit` 타입 검사 |
 | `bun run test` | Vitest 단위/컴포넌트 테스트 1회 실행 |
 | `bun run test:watch` | Vitest watch 모드 |
+| `bunx vitest run --coverage` | 커버리지 측정(앱 소스 전체 대상, 설정은 `vitest.config.mts`) |
 | `bun run test:e2e` | Playwright E2E 테스트 실행 |
 
 ## 테스트
