@@ -36,6 +36,8 @@ describe("normalizeUrl", () => {
     "http://169.254.169.254/latest",
     "http://172.16.0.1/",
     "http://[::1]/",
+    "http://[::ffff:127.0.0.1]/",
+    "http://[::ffff:169.254.169.254]/",
     "http://foo.localhost/",
   ])("내부망 주소: %s", (raw) => {
     expect(normalizeUrl(raw)).toEqual({ ok: false, code: "private" });
