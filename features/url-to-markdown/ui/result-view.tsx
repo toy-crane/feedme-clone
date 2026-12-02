@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -12,6 +12,10 @@ import type { LlmTarget, PromptChoice } from "../export-text";
 type Props = {
   title: string;
   author: string;
+  // 저자 자리를 다른 설명(저장한 글의 출처와 저장한 날짜)으로 바꾼다.
+  meta?: ReactNode;
+  // 내보내기 앞에 놓이는 버튼(저장, 삭제)
+  actions?: ReactNode;
   markdown: string;
   promptChoice: PromptChoice;
   customPrompt: string;
@@ -57,11 +61,14 @@ export function ResultView(props: Props) {
           >
             {props.title}
           </h2>
-          {props.author && !stuck ? (
+          {props.meta && !stuck ? (
+            <div className="mt-1.5 text-sm text-muted-foreground">{props.meta}</div>
+          ) : props.author && !stuck ? (
             <p className="mt-1.5 text-sm text-muted-foreground">{props.author}</p>
           ) : null}
         </div>
-        <div className="flex shrink-0 max-sm:[&>button]:flex-1">
+        <div className="flex shrink-0 gap-2 max-sm:w-full max-sm:[&>button]:flex-1">
+          {props.actions}
           <ExportMenu
             promptPreview={props.promptPreview}
             onOpen={props.onOpen}

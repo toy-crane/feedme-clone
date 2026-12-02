@@ -11,49 +11,43 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import type { ConvertErrorCode, ConvertResult } from "../convert";
 import { ERROR_MESSAGES } from "../error-messages";
-import {
-  buildExportMarkdown,
-  buildHandoff,
-  downloadFileName,
-  promptPreview,
-  promptText,
-  type LlmTarget,
-  type PromptChoice,
-} from "../export-text";
-import { ResultView } from "./result-view";
+import { normalizeUrl } from "../normalize-url";
+import { ResultPanel } from "./result-panel";
+import { SaveButton, type SaveOutcome } from "./save-button";
+
+export type SaveRequest = { url: string; title: string; author: string; markdown: string };
 
 type Phase =
   | { name: "idle" }
   | { name: "loading" }
   | { name: "error"; code: ConvertErrorCode }
-  | { name: "result"; title: string; author: string; markdown: string };
+  | { name: "result"; url: string; title: string; author: string; markdown: string };
 
-export function Converter() {
+type Props = {
+  // 있으면 결과 화면에 저장 버튼이 생긴다. 저장하는 방법은 부모가 정한다.
+  onSave?: (post: SaveRequest) => Promise<SaveOutcome>;
+};
+
+export function Converter({ onSave }: Props) {
   const [url, setUrl] = useState("");
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
-  const [choice, setChoice] = useState<PromptChoice>("none");
-  const [custom, setCustom] = useState("");
 
   const busy = phase.name === "loading";
-
-  function resetPrompt() {
-    setChoice("none");
-    setCustom("");
-  }
 
   function clear() {
     toast.dismiss();
     setUrl("");
     setPhase({ name: "idle" });
-    resetPrompt();
   }
 
   async function convert(e: FormEvent) {
     e.preventDefault();
     if (!url.trim() || busy) return;
     toast.dismiss();
-    resetPrompt();
     setPhase({ name: "loading" });
+    // 저장할 때는 입력창이 아니라 변환한 그 주소를 쓴다.
+    const normalized = normalizeUrl(url);
+    const converted = normalized.ok ? normalized.url : url.trim();
     try {
       const res = await fetch("/api/convert", {
         method: "POST",
@@ -63,56 +57,18 @@ export function Converter() {
       const data = (await res.json()) as ConvertResult;
       setPhase(
         data.ok
-          ? { name: "result", title: data.title, author: data.author, markdown: data.markdown }
+          ? {
+              name: "result",
+              url: converted,
+              title: data.title,
+              author: data.author,
+              markdown: data.markdown,
+            }
           : { name: "error", code: data.code }
       );
     } catch {
       setPhase({ name: "error", code: "unreachable" });
     }
-  }
-
-  const exportMarkdown =
-    phase.name === "result" ? buildExportMarkdown(phase.title, phase.markdown) : "";
-  const prompt = promptText(choice, custom);
-
-  async function copy() {
-    toast.dismiss();
-    await navigator.clipboard.writeText(exportMarkdown);
-    toast.success("복사했어요");
-  }
-
-  function download() {
-    if (phase.name !== "result") return;
-    toast.dismiss();
-    const name = downloadFileName(phase.title);
-    const link = document.createElement("a");
-    const blobUrl = URL.createObjectURL(new Blob([exportMarkdown], { type: "text/markdown" }));
-    link.href = blobUrl;
-    link.download = name;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(blobUrl);
-    toast.success(`${name} 파일을 저장했어요`);
-  }
-
-  async function openLlm(target: LlmTarget) {
-    toast.dismiss();
-    const handoff = buildHandoff(target, prompt, exportMarkdown);
-    const label = target === "chatgpt" ? "ChatGPT" : "Claude";
-    if (handoff.mode === "url") {
-      window.open(handoff.url, "_blank", "noopener,noreferrer");
-      toast.success(`${label} 새 탭을 열었어요`);
-      return;
-    }
-    // 팝업 차단을 피하려고 탭을 먼저 연 뒤 클립보드에 복사한다.
-    window.open(handoff.openUrl, "_blank", "noopener,noreferrer");
-    await navigator.clipboard.writeText(handoff.text);
-    toast.info("복사했어요. 새 대화에 붙여넣으세요 (⌘V / Ctrl+V)", {
-      description: `본문이 길어 주소에 담을 수 없어서, ${prompt ? "프롬프트와 " : ""}본문 전체를 클립보드에 넣고 ${label} 새 대화를 열었어요.`,
-      duration: Infinity,
-      closeButton: true,
-    });
   }
 
   return (
@@ -185,21 +141,24 @@ export function Converter() {
       ) : null}
 
       {phase.name === "result" ? (
-        <ResultView
+        <ResultPanel
           title={phase.title}
           author={phase.author}
           markdown={phase.markdown}
-          promptChoice={choice}
-          customPrompt={custom}
-          promptPreview={promptPreview(prompt)}
-          onPromptChoice={(c) => {
-            toast.dismiss();
-            setChoice(c);
-          }}
-          onCustomPrompt={setCustom}
-          onOpen={openLlm}
-          onCopy={copy}
-          onDownload={download}
+          actions={
+            onSave ? (
+              <SaveButton
+                onSave={() =>
+                  onSave({
+                    url: phase.url,
+                    title: phase.title,
+                    author: phase.author,
+                    markdown: phase.markdown,
+                  })
+                }
+              />
+            ) : undefined
+          }
         />
       ) : null}
     </div>
