@@ -71,3 +71,16 @@ test("변환이 실패하면 오류와 다시 시도 버튼을 보인다", async
   );
   expect(screen.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
 });
+
+test("결과 카드에 상위에서 넘긴 결과 동작을 변환한 글 정보와 함께 그린다", async () => {
+  stubConvert({ title: "Example Domain", author: "", markdown: "본문" });
+  render(
+    <Converter
+      resultAction={(article) => <button type="button">{`저장 ${article.url} ${article.title}`}</button>}
+    />
+  );
+  await convertExample();
+  expect(
+    screen.getByRole("button", { name: "저장 https://example.com/ Example Domain" })
+  ).toBeInTheDocument();
+});
