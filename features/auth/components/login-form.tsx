@@ -17,9 +17,13 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-import { DEFAULT_AUTH_DESTINATION, safeNextPath } from '../safe-next-path'
+import { DEFAULT_AUTH_DESTINATION, safeNextPath, withNext } from '../safe-next-path'
 
-export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) {
+export function LoginForm({
+  className,
+  next,
+  ...props
+}: React.ComponentPropsWithoutRef<'div'> & { next?: string }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -86,7 +90,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
             </div>
             <div className="mt-4 text-center text-sm">
               계정이 없나요?{' '}
-              <Link href="/auth/sign-up" className="underline underline-offset-4">
+              <Link href={withNext('/auth/sign-up', next)} className="underline underline-offset-4">
                 회원가입
               </Link>
             </div>

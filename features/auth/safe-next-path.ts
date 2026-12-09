@@ -12,3 +12,9 @@ export const safeNextPath = (path: unknown, fallback = '/', origin?: string) => 
     return fallback
   }
 }
+
+// Carries a relative `next` path to another auth screen.
+export const withNext = (href: string, next?: string) =>
+  typeof next === 'string' && next.startsWith('/') && !next.startsWith('//')
+    ? `${href}?next=${encodeURIComponent(next)}`
+    : href
