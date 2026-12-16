@@ -65,7 +65,7 @@ export async function fetchPage(
     const status = response.statusCode ?? 0;
 
     if (status >= 300 && status < 400 && response.headers.location) {
-      response.resume();
+      response.destroy();
       try {
         current = new URL(response.headers.location, current);
       } catch {
@@ -74,13 +74,13 @@ export async function fetchPage(
       continue;
     }
     if (status < 200 || status >= 300) {
-      response.resume();
+      response.destroy();
       throw new FetchPageError("http-error", `HTTP ${status}`);
     }
 
     const type = String(response.headers["content-type"] ?? "").toLowerCase();
     if (!/\b(text\/html|application\/xhtml\+xml)\b/.test(type)) {
-      response.resume();
+      response.destroy();
       throw new FetchPageError("not-html", type);
     }
 

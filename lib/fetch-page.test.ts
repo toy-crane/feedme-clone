@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { FetchPageError, fetchPage } from "@/lib/fetch-page";
 
 let server: Server;
+let endlessClosed = false;
 let base: string;
 
 beforeAll(async () => {
@@ -30,6 +31,16 @@ beforeAll(async () => {
       res.statusCode = 302;
       res.setHeader("location", "/html");
       res.end();
+    } else if (path === "/redirect-endless") {
+      // 리다이렉트 응답의 본문을 끝내지 않는다. 클라이언트가 연결을 끊어야 한다.
+      res.statusCode = 302;
+      res.setHeader("location", "/html");
+      res.write("x");
+      const timer = setInterval(() => res.write("x".repeat(1000)), 20);
+      res.on("close", () => {
+        clearInterval(timer);
+        endlessClosed = true;
+      });
     } else if (path === "/to-metadata") {
       res.statusCode = 302;
       res.setHeader("location", "http://169.254.169.254/latest/meta-data/");
@@ -103,6 +114,14 @@ describe("fetchPage", () => {
   test("같은 호스트 안의 리다이렉트는 따라간다", async () => {
     const page = await fetchPage(`${base}/redirect`, allowLoopback);
     expect(page.finalUrl).toBe(`${base}/html`);
+  });
+
+  test("읽지 않을 리다이렉트 응답의 연결은 끊는다", async () => {
+    endlessClosed = false;
+    const page = await fetchPage(`${base}/redirect-endless`, allowLoopback);
+    expect(page.finalUrl).toBe(`${base}/html`);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(endlessClosed).toBe(true);
   });
 
   test("기본 설정에서는 loopback 주소를 거부한다", async () => {
