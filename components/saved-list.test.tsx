@@ -2,7 +2,11 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 const refresh = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+let search = "";
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh }),
+  useSearchParams: () => new URLSearchParams(search),
+}));
 
 import { SavedList } from "@/components/saved-list";
 
@@ -52,10 +56,19 @@ describe("저장한 글 목록", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  test("방금 삭제한 글이 있으면 목록 위에 삭제했다는 안내를 보여 준다", () => {
+  test("방금 삭제한 글이 있으면 목록 위에 삭제했다는 안내를 보여 주고 주소에서 지운다", () => {
+    search = "deleted=Writing";
+    window.history.pushState(null, "", "/saved?deleted=Writing");
     render(<SavedList docs={[]} deletedTitle="Writing for busy readers" />);
     expect(screen.getByRole("status")).toHaveTextContent("“Writing for busy readers”을(를) 삭제했어요");
     expect(screen.getByText("아직 저장한 글이 없어요")).toBeInTheDocument();
+    expect(window.location.search).toBe("");
+  });
+
+  test("뒤로 가기로 돌아와 주소에 삭제 표시가 없으면 안내를 다시 보여 주지 않는다", () => {
+    search = "";
+    render(<SavedList docs={[]} deletedTitle="Writing for busy readers" />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   test("삭제 안내가 없으면 상태 알림도 없다", () => {

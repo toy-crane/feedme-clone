@@ -1,6 +1,7 @@
-import { AlertCircleIcon, BookmarkIcon, CheckIcon, ChevronRightIcon } from "lucide-react";
+import { AlertCircleIcon, BookmarkIcon, ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 
+import { DeletedNotice } from "@/components/deleted-notice";
 import { RetryButton } from "@/components/retry-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
@@ -28,12 +29,7 @@ type SavedListProps = {
 export function SavedList({ docs, deletedTitle }: SavedListProps) {
   return (
     <>
-      {deletedTitle && (
-        <Alert role="status">
-          <CheckIcon />
-          <AlertTitle>“{deletedTitle}”을(를) 삭제했어요</AlertTitle>
-        </Alert>
-      )}
+      {deletedTitle && <DeletedNotice title={deletedTitle} />}
 
       {docs === null ? (
         <Alert variant="destructive" role="alert">
