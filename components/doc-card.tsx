@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import {
   bodyText,
   downloadFileName,
@@ -315,7 +316,8 @@ export function DocCard({
                 <div className="mt-2">
                   <Link
                     href={notice.action.href}
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                    // 알림 설명은 안쪽 링크에 밑줄을 거므로, 버튼 모양 링크에서는 끈다.
+                    className={cn(buttonVariants({ variant: "outline", size: "sm" }), "no-underline!")}
                   >
                     {ActionIcon && <ActionIcon />}
                     {notice.action.label}

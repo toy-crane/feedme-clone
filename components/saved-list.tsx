@@ -47,7 +47,7 @@ export function SavedList({ docs, deletedTitle }: SavedListProps) {
           </AlertDescription>
         </Alert>
       ) : docs.length === 0 ? (
-        <Empty className="border">
+        <Empty className="flex-none border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <BookmarkIcon />
