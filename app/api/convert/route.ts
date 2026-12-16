@@ -19,18 +19,33 @@ const STATUS: Record<ApiErrorCode, number> = {
   internal: 500,
 };
 
+/** 주소 하나를 담는 요청이므로, 실제로 읽은 크기가 상한을 넘으면 읽기를 멈추고 던진다. */
+async function readLimited(request: Request, maxBytes: number): Promise<string> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > maxBytes) {
+      await reader.cancel();
+      throw new Error("body too large");
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf-8");
+}
+
 function fail(code: ApiErrorCode) {
   return Response.json({ code }, { status: STATUS[code] });
 }
 
 export async function POST(request: Request) {
-  // 주소 하나를 담는 요청이므로 본문이 크면 읽기 전에 거부한다.
-  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
-    return fail("invalid-url");
-  }
   let raw: unknown;
   try {
-    raw = (await request.json())?.url;
+    raw = JSON.parse(await readLimited(request, MAX_BODY_BYTES))?.url;
   } catch {
     return fail("invalid-url");
   }

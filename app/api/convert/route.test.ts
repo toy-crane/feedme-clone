@@ -61,6 +61,28 @@ describe("POST /api/convert", () => {
     expect(state.calls).toEqual([]);
   });
 
+  test("content-length 없이 보낸 큰 본문도 상한을 넘으면 읽다가 거부한다", async () => {
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new TextEncoder().encode("x".repeat(4096)));
+        if (pulled > 1000) controller.close();
+      },
+    });
+    const response = await POST(
+      new Request("http://localhost/api/convert", {
+        method: "POST",
+        body,
+        // @ts-expect-error Node의 fetch는 스트림 본문에 duplex가 필요하다.
+        duplex: "half",
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(pulled).toBeLessThan(10);
+    expect(state.calls).toEqual([]);
+  });
+
   test("JSON이 아니거나 url이 문자열이 아니면 invalid-url이다", async () => {
     expect((await call("{", true)).status).toBe(400);
     expect((await call({ url: 3 })).status).toBe(400);
