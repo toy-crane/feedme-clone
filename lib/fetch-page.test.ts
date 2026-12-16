@@ -42,6 +42,21 @@ beforeAll(async () => {
       res.setHeader("content-type", "text/html");
       res.write("x".repeat(2000));
       res.end("x".repeat(2000));
+    } else if (path === "/euckr") {
+      // "한글"의 EUC-KR 바이트. 헤더에는 charset이 없고 meta에만 있다.
+      res.setHeader("content-type", "text/html");
+      res.end(
+        Buffer.concat([
+          Buffer.from('<html><head><meta charset="euc-kr"></head><body>'),
+          Buffer.from([0xc7, 0xd1, 0xb1, 0xdb]),
+          Buffer.from("</body></html>"),
+        ]),
+      );
+    } else if (path === "/slow-headers") {
+      const socket = res.socket!;
+      socket.write("HTTP/1.1 200 OK\r\n");
+      const timer = setInterval(() => socket.write("X-Drip: 1\r\n"), 50);
+      socket.on("close", () => clearInterval(timer));
     } else if (path === "/slow") {
       res.setHeader("content-type", "text/html");
       res.write("<p>");
@@ -128,6 +143,17 @@ describe("fetchPage", () => {
 
   test("시간 상한을 넘으면 중단한다", async () => {
     expect(await codeOf(fetchPage(`${base}/slow`, { ...allowLoopback, timeoutMs: 200 }))).toBe("timeout");
+  });
+
+  test("헤더에 charset이 없으면 meta charset으로 해석한다", async () => {
+    const page = await fetchPage(`${base}/euckr`, allowLoopback);
+    expect(page.html).toContain("한글");
+  });
+
+  test("헤더를 조금씩 흘려 보내도 전체 시간 상한이 적용된다", async () => {
+    const started = Date.now();
+    expect(await codeOf(fetchPage(`${base}/slow-headers`, { ...allowLoopback, timeoutMs: 300 }))).toBe("timeout");
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 
   test("접속할 수 없는 서버는 접속 불가로 알린다", async () => {

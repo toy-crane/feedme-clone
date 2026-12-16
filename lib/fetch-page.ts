@@ -88,7 +88,7 @@ export async function fetchPage(
       response,
       maxBytes,
       deadline - Date.now(),
-      charsetOf(type),
+      headerCharset(type),
     );
     return { html, finalUrl: current.href };
   }
@@ -137,10 +137,20 @@ function get(
           });
         },
       },
-      resolve,
+      (response) => {
+        clearTimeout(timer);
+        resolve(response);
+      },
     );
-    req.setTimeout(timeoutMs, () => req.destroy(new FetchPageError("timeout")));
-    req.on("error", (error) => reject(toFetchError(error)));
+    // 헤더를 조금씩 흘려 보내는 서버에도 걸리도록 유휴 시간이 아니라 총 시간으로 센다.
+    const timer = setTimeout(
+      () => req.destroy(new FetchPageError("timeout")),
+      timeoutMs,
+    );
+    req.on("error", (error) => {
+      clearTimeout(timer);
+      reject(toFetchError(error));
+    });
     req.end();
   });
 }
@@ -166,16 +176,23 @@ function decoderFor(encoding: string | undefined) {
   }
 }
 
-function charsetOf(contentType: string): string {
-  const match = /charset=["']?([\w-]+)/.exec(contentType);
-  return match?.[1] ?? "utf-8";
+function headerCharset(contentType: string): string | null {
+  return /charset=["']?([\w-]+)/.exec(contentType)?.[1] ?? null;
+}
+
+// 헤더에 charset이 없으면 앞부분의 <meta charset>을 따른다(EUC-KR 등 옛 사이트).
+function sniffCharset(bytes: Buffer): string | null {
+  const head = bytes.subarray(0, 2048).toString("latin1");
+  return (
+    /<meta[^>]+charset=["']?\s*([\w-]+)/i.exec(head)?.[1] ?? null
+  );
 }
 
 function readBody(
   response: IncomingMessage,
   maxBytes: number,
   timeoutMs: number,
-  charset: string,
+  charset: string | null,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const declared = Number(response.headers["content-length"]);
@@ -213,13 +230,14 @@ function readBody(
       chunks.push(chunk);
     });
     source.on("end", () => {
-      let label = charset;
+      const bytes = Buffer.concat(chunks);
+      let label = charset ?? sniffCharset(bytes) ?? "utf-8";
       try {
         new TextDecoder(label);
       } catch {
         label = "utf-8";
       }
-      finish(null, new TextDecoder(label).decode(Buffer.concat(chunks)));
+      finish(null, new TextDecoder(label).decode(bytes));
     });
     const onError = (error: Error) =>
       finish(new FetchPageError("unreachable", error.message));

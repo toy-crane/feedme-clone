@@ -4,6 +4,7 @@ import { FetchPageError, fetchPage } from "@/lib/fetch-page";
 import { normalizeUrl } from "@/lib/url";
 
 const MAX_URL_LENGTH = 2048;
+const MAX_BODY_BYTES = 8 * 1024;
 
 const STATUS: Record<ApiErrorCode, number> = {
   "invalid-url": 400,
@@ -23,6 +24,10 @@ function fail(code: ApiErrorCode) {
 }
 
 export async function POST(request: Request) {
+  // 주소 하나를 담는 요청이므로 본문이 크면 읽기 전에 거부한다.
+  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
+    return fail("invalid-url");
+  }
   let raw: unknown;
   try {
     raw = (await request.json())?.url;

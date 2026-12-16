@@ -59,5 +59,5 @@ export const ERROR_COPY: Record<ApiErrorCode, ErrorCopy> = {
 };
 
 export function isApiErrorCode(value: unknown): value is ApiErrorCode {
-  return typeof value === "string" && value in ERROR_COPY;
+  return typeof value === "string" && Object.hasOwn(ERROR_COPY, value);
 }
