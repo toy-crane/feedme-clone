@@ -14,10 +14,27 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · shadcn/ui · Bun · Vit
 
 ```bash
 bun install
+cp .env.example .env.local   # 아래 Supabase 설정에서 값을 채웁니다
 bun dev
 ```
 
 [http://localhost:3000](http://localhost:3000)에서 결과를 확인할 수 있습니다.
+
+## Supabase 설정
+
+로그인과 `/settings`는 Supabase Cloud 프로젝트를 씁니다. `.env.local`이 비어 있으면 앱이 시작되지 않으니 먼저 채워 주세요.
+
+1. [Supabase 대시보드](https://supabase.com/dashboard)에서 프로젝트를 만들고, **Connect**(또는 Project Settings → API Keys)에서 Project URL과 publishable key(`sb_publishable_...`)를 찾아 `.env.local`에 넣습니다. secret 키와 service_role 키는 넣지 않습니다.
+2. 이메일·비밀번호 로그인을 바로 쓰려면 Authentication → Sign In / Providers → Email에서 **Confirm email**을 끕니다.
+3. 프로필 테이블은 `supabase/migrations/`의 마이그레이션으로 만듭니다. [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)로 로그인하고 프로젝트를 연결한 뒤 적용합니다.
+
+```bash
+supabase login
+supabase link --project-ref <프로젝트 ref>
+supabase db push --remote
+```
+
+결정 배경은 [docs/decisions/supabase-auth.md](docs/decisions/supabase-auth.md)에 있습니다.
 
 ## 스크립트
 
