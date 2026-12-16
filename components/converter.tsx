@@ -2,32 +2,21 @@
 
 import {
   AlertCircleIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  ClipboardCheckIcon,
-  CopyIcon,
-  DownloadIcon,
-  ExternalLinkIcon,
+  BookmarkCheckIcon,
+  BookmarkIcon,
   FileTextIcon,
   Loader2Icon,
-  PlusIcon,
+  LogInIcon,
   SparklesIcon,
   LinkIcon,
   XIcon,
 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 
-import { MarkdownView } from "@/components/markdown-view";
+import { DocCard, type DocNotice, type SaveState } from "@/components/doc-card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Empty,
   EmptyDescription,
@@ -38,24 +27,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import {
   ERROR_COPY,
   isApiErrorCode,
   type ErrorCopy,
 } from "@/lib/errors";
-import {
-  bodyText,
-  downloadFileName,
-  handoffText,
-  planOpen,
-  targetName,
-  type ConvertedDoc,
-  type LlmTarget,
-} from "@/lib/export";
+import type { ConvertedDoc } from "@/lib/export";
 import { normalizeUrl } from "@/lib/url";
-
-const PRESETS = ["요약해줘", "한국어로 번역해줘", "쉽게 설명해줘"] as const;
 
 type Phase =
   | { name: "idle" }
@@ -64,14 +42,51 @@ type Phase =
   | { name: "error"; copy: ErrorCopy }
   | { name: "result"; doc: ConvertedDoc };
 
-type Notice = { tone: "info" | "error"; title: string; description: string };
+type SaveOutcome = "saved" | "updated" | "unauthenticated" | "failed";
 
-async function writeClipboard(text: string): Promise<boolean> {
+const SAVE_NOTICES: Record<SaveOutcome, DocNotice> = {
+  saved: {
+    tone: "info",
+    icon: BookmarkCheckIcon,
+    title: "저장했어요",
+    description: "저장한 글 목록에서 언제든 다시 열어 볼 수 있어요.",
+    action: { label: "저장한 글 보기", href: "/saved" },
+  },
+  updated: {
+    tone: "info",
+    icon: BookmarkCheckIcon,
+    title: "이미 저장한 글이라 새 내용으로 바꿨어요",
+    description: "예전에 저장한 내용 대신 방금 변환한 내용이 남아요. 목록 맨 위로 올라갔어요.",
+    action: { label: "저장한 글 보기", href: "/saved" },
+  },
+  unauthenticated: {
+    tone: "info",
+    icon: BookmarkIcon,
+    title: "로그인하면 저장할 수 있어요",
+    description: "저장한 글은 내 계정에 남아 언제든 다시 열어 볼 수 있어요.",
+    action: { label: "로그인", href: "/auth/login", icon: LogInIcon },
+  },
+  failed: {
+    tone: "error",
+    title: "저장하지 못했어요",
+    description: "네트워크 연결을 확인하고 다시 저장해 주세요. 변환 결과는 그대로 남아 있어요.",
+  },
+};
+
+async function requestSave(doc: ConvertedDoc): Promise<SaveOutcome> {
   try {
-    await navigator.clipboard.writeText(text);
-    return true;
+    const { title, author, url, domain, markdown } = doc;
+    const response = await fetch("/api/saved", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title, author, url, domain, markdown }),
+    });
+    if (response.status === 401) return "unauthenticated";
+    if (!response.ok) return "failed";
+    const data = await response.json();
+    return data?.status === "updated" ? "updated" : "saved";
   } catch {
-    return false;
+    return "failed";
   }
 }
 
@@ -81,17 +96,13 @@ export function Converter() {
   const [lastUrl, setLastUrl] = useState("");
   const [promptOpen, setPromptOpen] = useState(false);
   const [promptText, setPromptText] = useState("");
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [notice, setNotice] = useState<DocNotice | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
   const requestId = useRef(0);
-  const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const promptRef = useRef<HTMLTextAreaElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const loading = phase.name === "loading";
   const doc = phase.name === "result" ? phase.doc : null;
-  // 접혀 있거나 공백뿐이면 프롬프트를 붙이지 않는다.
-  const activePrompt = promptOpen ? promptText.trim() : "";
 
   async function convert(raw: string) {
     if (loading) return;
@@ -104,6 +115,7 @@ export function Converter() {
     setInput(normalized.url);
     setLastUrl(normalized.url);
     setNotice(null);
+    setSaveState("idle");
     setPhase({ name: "loading" });
 
     let next: Phase;
@@ -136,14 +148,13 @@ export function Converter() {
 
   function reset() {
     requestId.current++;
-    clearTimeout(copiedTimer.current);
     setInput("");
     setLastUrl("");
     setPhase({ name: "idle" });
     setPromptOpen(false);
     setPromptText("");
     setNotice(null);
-    setCopied(false);
+    setSaveState("idle");
     inputRef.current?.focus();
   }
 
@@ -152,65 +163,16 @@ export function Converter() {
     void convert(input);
   }
 
-  async function copy() {
-    if (!doc) return;
+  async function save() {
+    if (!doc || saveState !== "idle") return;
+    const id = requestId.current;
     setNotice(null);
-    if (await writeClipboard(handoffText(doc, activePrompt))) {
-      setCopied(true);
-      clearTimeout(copiedTimer.current);
-      copiedTimer.current = setTimeout(() => setCopied(false), 1800);
-    } else {
-      setNotice({
-        tone: "error",
-        title: "클립보드에 복사하지 못했어요",
-        description: "브라우저가 클립보드 접근을 막았어요. 브라우저 권한을 확인하고 다시 시도해 주세요.",
-      });
-    }
-  }
-
-  function download() {
-    if (!doc) return;
-    const url = URL.createObjectURL(
-      new Blob([bodyText(doc)], { type: "text/markdown;charset=utf-8" }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = downloadFileName(doc);
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
-  async function openIn(target: LlmTarget) {
-    if (!doc) return;
-    const name = targetName(target);
-    const text = handoffText(doc, activePrompt);
-    const plan = planOpen(target, text);
-    if (plan.kind === "prefill") {
-      setNotice(null);
-      window.open(plan.url, "_blank", "noopener");
-      return;
-    }
-    if (!(await writeClipboard(text))) {
-      setNotice({
-        tone: "error",
-        title: "클립보드에 복사하지 못했어요",
-        description: `브라우저가 클립보드 접근을 막았어요. ${name}을(를) 열지 않았어요. 복사하기 버튼으로 다시 시도해 주세요.`,
-      });
-      return;
-    }
-    window.open(plan.url, "_blank", "noopener");
-    setNotice({
-      tone: "info",
-      title: "글이 길어서 클립보드에 복사했어요",
-      description: `${name} 새 채팅에 붙여넣기(⌘V / Ctrl+V) 하세요. ${
-        activePrompt ? "프롬프트와 " : ""
-      }본문 전체가 들어 있어요.`,
-    });
-  }
-
-  function changePrompt(text: string) {
-    setPromptText(text);
-    setNotice(null);
+    setSaveState("saving");
+    const outcome = await requestSave(doc);
+    // 지우기를 누르거나 새 변환이 시작됐다면 이 결과는 버린다.
+    if (id !== requestId.current) return;
+    setSaveState(outcome === "saved" || outcome === "updated" ? "saved" : "idle");
+    setNotice(SAVE_NOTICES[outcome]);
   }
 
   return (
@@ -338,145 +300,16 @@ export function Converter() {
       )}
 
       {doc && (
-        <Card>
-          <CardHeader className="flex flex-col items-stretch gap-1.5">
-            <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-              <span
-                aria-hidden
-                className="grid size-4 place-items-center rounded-[4px] bg-muted text-[10px] font-semibold"
-              >
-                {doc.domain.charAt(0).toUpperCase()}
-              </span>
-              {doc.domain}
-            </div>
-            <h2 className="font-heading text-[22px] leading-snug font-semibold tracking-tight wrap-anywhere">
-              {doc.title}
-            </h2>
-
-            <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-                {doc.author && (
-                  <>
-                    <span>{doc.author}</span>
-                    <span aria-hidden className="opacity-60">
-                      ·
-                    </span>
-                  </>
-                )}
-                <a
-                  href={doc.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-foreground underline underline-offset-3"
-                >
-                  원문 보기
-                  <ExternalLinkIcon className="size-3" />
-                </a>
-              </div>
-
-              <ButtonGroup className="ml-auto">
-                <Button variant="outline" size="sm" onClick={() => void copy()}>
-                  {copied ? <CheckIcon /> : <CopyIcon />}
-                  {copied ? "복사됨" : "복사하기"}
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button variant="outline" size="icon-sm" aria-label="내보내기 더 보기" />
-                    }
-                  >
-                    <ChevronDownIcon />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="min-w-52">
-                    <DropdownMenuItem onClick={download}>
-                      <DownloadIcon />
-                      마크다운 다운로드
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => void openIn("chatgpt")}>
-                      <ExternalLinkIcon />
-                      ChatGPT에서 열기
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => void openIn("claude")}>
-                      <ExternalLinkIcon />
-                      Claude에서 열기
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </ButtonGroup>
-            </div>
-
-            <div className="mt-2.5 flex flex-col items-start gap-2.5">
-              <Button
-                variant="secondary"
-                size="sm"
-                aria-expanded={promptOpen}
-                aria-controls="prompt-panel"
-                onClick={() => {
-                  setPromptOpen(!promptOpen);
-                  setNotice(null);
-                  if (!promptOpen) requestAnimationFrame(() => promptRef.current?.focus());
-                }}
-              >
-                <PlusIcon />
-                프롬프트 추가하기
-                <ChevronDownIcon
-                  className={`size-3.5 transition-transform ${promptOpen ? "rotate-180" : ""}`}
-                />
-              </Button>
-              <div
-                id="prompt-panel"
-                hidden={!promptOpen}
-                className="flex flex-col gap-2.5 self-stretch"
-              >
-                <label htmlFor="prompt" className="sr-only">
-                  프롬프트
-                </label>
-                <Textarea
-                  id="prompt"
-                  ref={promptRef}
-                  rows={3}
-                  placeholder="ex) 이 글을 요약해줘"
-                  value={promptText}
-                  onChange={(event) => changePrompt(event.target.value)}
-                  className="min-h-19 text-sm"
-                />
-                <div role="group" aria-label="프롬프트 예시" className="flex flex-wrap gap-1.5">
-                  {PRESETS.map((preset) => (
-                    <Button
-                      key={preset}
-                      variant="outline"
-                      size="sm"
-                      aria-pressed={promptText.trim() === preset}
-                      onClick={() => {
-                        changePrompt(preset);
-                        promptRef.current?.focus();
-                      }}
-                      className="rounded-full aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-                    >
-                      {preset}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {notice && (
-              <Alert
-                variant={notice.tone === "error" ? "destructive" : "default"}
-                role="status"
-                className="mt-2.5"
-              >
-                {notice.tone === "error" ? <AlertCircleIcon /> : <ClipboardCheckIcon />}
-                <AlertTitle>{notice.title}</AlertTitle>
-                <AlertDescription>{notice.description}</AlertDescription>
-              </Alert>
-            )}
-          </CardHeader>
-          <Separator />
-          <CardContent>
-            <MarkdownView markdown={doc.markdown} />
-          </CardContent>
-        </Card>
+        <DocCard
+          doc={doc}
+          promptOpen={promptOpen}
+          onPromptOpenChange={setPromptOpen}
+          promptText={promptText}
+          onPromptTextChange={setPromptText}
+          notice={notice}
+          onNoticeChange={setNotice}
+          save={{ state: saveState, onSave: () => void save() }}
+        />
       )}
     </div>
   );

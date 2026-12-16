@@ -217,3 +217,154 @@ describe("복사하기와 프롬프트", () => {
     expect(screen.queryByRole("button", { name: "복사됨" })).not.toBeInTheDocument();
   });
 });
+
+describe("저장", () => {
+  // 변환은 DOC로 답하고, 저장 요청은 테스트마다 정한 응답으로 답한다.
+  function saveReplies(...replies: Array<() => Promise<Response>>) {
+    fetchMock.mockImplementation((url: string) =>
+      url === "/api/saved" ? replies.shift()!() : reply(DOC),
+    );
+  }
+
+  function saveCalls() {
+    return fetchMock.mock.calls.filter(([url]) => url === "/api/saved");
+  }
+
+  test("저장 버튼은 변환 결과가 있을 때만 보인다", async () => {
+    render(<Converter />);
+    expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("웹 페이지 주소"), { target: { value: DOC.url } });
+    fireEvent.click(screen.getByRole("button", { name: "변환" }));
+    expect(await screen.findByRole("button", { name: "저장" })).toBeEnabled();
+  });
+
+  test("저장하면 변환 결과만 보내고, 프롬프트는 보내지 않는다", async () => {
+    saveReplies(() => reply({ id: "doc-1", status: "saved" }));
+    await convertDoc();
+    fireEvent.click(screen.getByRole("button", { name: /프롬프트 추가하기/ }));
+    fireEvent.change(screen.getByLabelText("프롬프트"), { target: { value: "요약해줘" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await screen.findByRole("button", { name: "저장됨" });
+
+    expect(saveCalls()).toHaveLength(1);
+    const [, init] = saveCalls()[0];
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual(DOC);
+  });
+
+  test("저장 중에는 진행 표시가 보이고 겹쳐 누를 수 없다", async () => {
+    let finish!: (value: Response) => void;
+    saveReplies(() => new Promise<Response>((resolve) => (finish = resolve)));
+    await convertDoc();
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    const busy = await screen.findByRole("button", { name: /저장 중/ });
+    expect(busy).toBeDisabled();
+    fireEvent.click(busy);
+    expect(saveCalls()).toHaveLength(1);
+
+    finish(new Response(JSON.stringify({ id: "doc-1", status: "saved" })));
+    await screen.findByRole("button", { name: "저장됨" });
+  });
+
+  test("저장하면 버튼이 저장됨으로 바뀌어 다시 누를 수 없고, 목록으로 가는 안내가 보인다", async () => {
+    saveReplies(() => reply({ id: "doc-1", status: "saved" }));
+    await convertDoc();
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(await screen.findByRole("button", { name: "저장됨" })).toBeDisabled();
+    expect(screen.getByText("저장했어요")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "저장한 글 보기" })).toHaveAttribute("href", "/saved");
+  });
+
+  test("이미 저장한 주소면 새 내용으로 바꿨다고 알려 준다", async () => {
+    saveReplies(() => reply({ id: "doc-1", status: "updated" }));
+    await convertDoc();
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(await screen.findByText("이미 저장한 글이라 새 내용으로 바꿨어요")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장됨" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "저장한 글 보기" })).toHaveAttribute("href", "/saved");
+  });
+
+  test("로그인하지 않았으면 저장하지 않고 로그인 안내를 보여 준다", async () => {
+    saveReplies(() => reply({ code: "unauthenticated" }, 401));
+    await convertDoc();
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(await screen.findByText("로그인하면 저장할 수 있어요")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "로그인" })).toHaveAttribute("href", "/auth/login");
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+  });
+
+  test("저장에 실패하면 이유를 알려 주고, 결과를 그대로 둔 채 다시 저장할 수 있다", async () => {
+    saveReplies(
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      () => reply({ code: "internal" }, 500),
+      () => reply({ id: "doc-1", status: "saved" }),
+    );
+    await convertDoc();
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText("저장하지 못했어요")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: DOC.title })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(saveCalls()).toHaveLength(2));
+    expect(await screen.findByText("저장하지 못했어요")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await screen.findByRole("button", { name: "저장됨" });
+  });
+
+  test("새 주소를 변환하거나 지우기를 누르면 버튼이 다시 저장으로 돌아간다", async () => {
+    saveReplies(
+      () => reply({ id: "doc-1", status: "saved" }),
+      () => reply({ id: "doc-1", status: "updated" }),
+    );
+    await convertDoc();
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await screen.findByRole("button", { name: "저장됨" });
+
+    fireEvent.click(screen.getByRole("button", { name: "변환" }));
+    expect(await screen.findByRole("button", { name: "저장" })).toBeEnabled();
+    expect(screen.queryByText("저장했어요")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await screen.findByRole("button", { name: "저장됨" });
+    fireEvent.click(screen.getByRole("button", { name: "지우기" }));
+    fireEvent.change(screen.getByLabelText("웹 페이지 주소"), { target: { value: DOC.url } });
+    fireEvent.click(screen.getByRole("button", { name: "변환" }));
+    expect(await screen.findByRole("button", { name: "저장" })).toBeEnabled();
+  });
+
+  test("저장 중에 지우기를 누르면 늦게 온 응답은 안내를 띄우지 않는다", async () => {
+    let finish!: (value: Response) => void;
+    saveReplies(() => new Promise<Response>((resolve) => (finish = resolve)));
+    await convertDoc();
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await screen.findByRole("button", { name: /저장 중/ });
+    fireEvent.click(screen.getByRole("button", { name: "지우기" }));
+    fireEvent.change(screen.getByLabelText("웹 페이지 주소"), { target: { value: DOC.url } });
+    fireEvent.click(screen.getByRole("button", { name: "변환" }));
+    await screen.findByRole("button", { name: "저장" });
+
+    finish(new Response(JSON.stringify({ id: "doc-1", status: "saved" })));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(screen.queryByText("저장했어요")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+  });
+
+  test("다른 동작을 하면 저장 안내가 사라진다", async () => {
+    saveReplies(() => reply({ id: "doc-1", status: "saved" }));
+    await convertDoc();
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await screen.findByText("저장했어요");
+
+    fireEvent.click(screen.getByRole("button", { name: "복사하기" }));
+    await screen.findByRole("button", { name: "복사됨" });
+    expect(screen.queryByText("저장했어요")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장됨" })).toBeDisabled();
+  });
+});
