@@ -18,7 +18,6 @@ import {
 import { useRef, useState, type FormEvent } from "react";
 
 import { MarkdownView } from "@/components/markdown-view";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -216,19 +215,6 @@ export function Converter() {
 
   return (
     <div className="flex flex-col gap-6 text-sm">
-      <header className="flex h-12 items-center justify-between">
-        <div className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
-          <span
-            aria-hidden
-            className="grid size-6 place-items-center rounded-sm bg-primary font-mono text-xs text-primary-foreground"
-          >
-            M↓
-          </span>
-          feedme
-        </div>
-        <ThemeToggle />
-      </header>
-
       <section className="flex flex-col gap-1.5">
         <h1 className="font-heading text-2xl font-semibold tracking-tight max-sm:text-[22px]">
           웹 페이지를 Markdown으로
