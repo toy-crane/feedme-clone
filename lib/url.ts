@@ -13,7 +13,8 @@ export function normalizeUrl(raw: string): NormalizeResult {
   if (!value) return { ok: false, message: "주소를 입력해 주세요." };
   if (/\s/.test(value)) return { ok: false, message: FORMAT_ERROR };
 
-  const candidate = HAS_SCHEME.test(value) ? value : `https://${value}`;
+  const hasScheme = HAS_SCHEME.test(value);
+  const candidate = hasScheme ? value : `https://${value}`;
   let parsed: URL;
   try {
     parsed = new URL(candidate);
@@ -23,8 +24,9 @@ export function normalizeUrl(raw: string): NormalizeResult {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     return { ok: false, message: "http 또는 https 주소만 변환할 수 있어요." };
   }
-  // 점도 콜론(IPv6)도 없는 호스트는 주소가 아니라 일반 문장으로 본다.
-  if (!/[.:]/.test(parsed.hostname)) {
+  // 스킴 없이 붙여넣은 글에서 점도 콜론(IPv6)도 없는 호스트는 주소가 아니라
+  // 일반 단어로 본다. http://localhost 처럼 스킴을 쓴 주소는 서버가 판단한다.
+  if (!hasScheme && !/[.:]/.test(parsed.hostname)) {
     return { ok: false, message: FORMAT_ERROR };
   }
   return { ok: true, url: parsed.href };

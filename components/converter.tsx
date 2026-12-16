@@ -336,7 +336,7 @@ export function Converter() {
 
       {loading && (
         <Card aria-busy="true" aria-label="변환 중">
-          <CardHeader className="flex flex-col gap-1.5">
+          <CardHeader className="flex flex-col items-stretch gap-1.5">
             <Skeleton className="h-3.5 w-36" />
             <Skeleton className="mt-1 h-6 w-[70%]" />
             <Skeleton className="h-3.5 w-56" />
@@ -353,7 +353,7 @@ export function Converter() {
 
       {doc && (
         <Card>
-          <CardHeader className="flex flex-col gap-1.5">
+          <CardHeader className="flex flex-col items-stretch gap-1.5">
             <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
               <span
                 aria-hidden

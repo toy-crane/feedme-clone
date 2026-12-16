@@ -44,6 +44,13 @@ describe("normalizeUrl", () => {
     }
   });
 
+  test("스킴을 쓴 점 없는 호스트는 서버가 판단하도록 통과시킨다", () => {
+    expect(normalizeUrl("http://localhost:3000/")).toEqual({
+      ok: true,
+      url: "http://localhost:3000/",
+    });
+  });
+
   test("주소 형식이 아닌 입력은 형식 오류로 알린다", () => {
     for (const raw of ["지난주에 본 인덱스 글", "not a url", "abc"]) {
       const result = normalizeUrl(raw);
