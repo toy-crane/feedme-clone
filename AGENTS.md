@@ -14,10 +14,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 경로, 명령어, 식별자, 라이브러리 이름, 로그 인용은 원문을 유지한다.
 
+# 결정 기록
+
+현재 결정은 `docs/decisions/`에 있다. [docs/decisions/README.md](docs/decisions/README.md)에서 작업과 맞닿은 기록을 골라 읽는다.
+
 # 프로젝트 스킬 설치 방식
 
-- `.claude/skills/<name>`과 `.agents/skills/<name>`은 symlink 없이 실제 디렉터리 복사본으로 둔다. Git for Windows는 기본 설정에서 symlink를 경로 한 줄짜리 텍스트 파일로 받아 와서 Claude Code가 스킬을 읽지 못한다.
-- 새로 설치할 때는 `skills add`에 `--copy`를 붙인다. 붙이지 않으면 symlink로 설치된다. `skills-lock.json`에 `installMode: copy`가 남아 있으면 `skills update`와 `skills install`도 복사로 설치한다.
+- `.claude/skills/<name>`과 `.agents/skills/<name>`은 symlink 없이 실제 디렉터리 복사본으로 두고, 새로 설치할 때는 `skills add`에 `--copy`를 붙인다. 이유와 경계는 [docs/decisions/skill-installation.md](docs/decisions/skill-installation.md)에 있다.
 - `update-project-skills` 등 스킬 본문이 `.claude/skills/<name>`을 symlink로 가정하거나 검증하더라도 이 방식이 우선한다.
 
 # 브라우저 검증
