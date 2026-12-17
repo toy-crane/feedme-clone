@@ -22,11 +22,11 @@ bun dev
 
 ## Supabase 설정
 
-로그인과 `/settings`는 Supabase Cloud 프로젝트를 씁니다. `.env.local`이 비어 있으면 앱이 시작되지 않으니 먼저 채워 주세요.
+로그인, `/settings`, 저장한 글(`/saved`)은 Supabase Cloud 프로젝트를 씁니다. `.env.local`이 비어 있으면 앱이 시작되지 않으니 먼저 채워 주세요.
 
 1. [Supabase 대시보드](https://supabase.com/dashboard)에서 프로젝트를 만들고, **Connect**(또는 Project Settings → API Keys)에서 Project URL과 publishable key(`sb_publishable_...`)를 찾아 `.env.local`에 넣습니다. secret 키와 service_role 키는 넣지 않습니다.
 2. 이메일·비밀번호 로그인을 바로 쓰려면 Authentication → Sign In / Providers → Email에서 **Confirm email**을 끕니다.
-3. 프로필 테이블은 `supabase/migrations/`의 마이그레이션으로 만듭니다. [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)로 로그인하고 프로젝트를 연결한 뒤 적용합니다.
+3. 프로필(`profiles`)과 저장한 글(`saved_docs`) 테이블은 `supabase/migrations/`의 마이그레이션으로 만듭니다. [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)로 로그인하고 프로젝트를 연결한 뒤 적용합니다.
 
 ```bash
 supabase login
@@ -47,11 +47,12 @@ supabase db push --remote
 | `bun run typecheck` | `tsc --noEmit` 타입 검사 |
 | `bun run test` | Vitest 단위/컴포넌트 테스트 1회 실행 |
 | `bun run test:watch` | Vitest watch 모드 |
+| `bun run test:coverage` | 커버리지 측정. statements·branches·functions·lines가 90% 미만이면 실패 |
 | `bun run test:e2e` | Playwright E2E 테스트 실행 |
 
 ## 테스트
 
-- **단위·컴포넌트**: Vitest + Testing Library. 설정은 `vitest.config.mts`, 매처와 cleanup은 `vitest.setup.ts`에 있습니다. 테스트 파일은 소스 옆에 `*.test.ts(x)`로 둡니다(`app/page.test.tsx`, `lib/utils.test.ts` 참고). `globals`를 켜지 않았으므로 `describe`/`it`/`expect`는 `vitest`에서 import 합니다.
+- **단위·컴포넌트**: Vitest + Testing Library. 설정은 `vitest.config.mts`, 매처와 cleanup은 `vitest.setup.ts`에 있습니다. 테스트 파일은 소스 옆에 `*.test.ts(x)`로 둡니다(`components/converter.test.tsx`, `lib/utils.test.ts` 참고). `globals`를 켜지 않았으므로 `describe`/`it`/`expect`는 `vitest`에서 import 합니다.
 - **E2E**: Playwright. 설정은 `playwright.config.ts`, 테스트는 `e2e/*.spec.ts`에 둡니다. `webServer`가 `bun run dev`를 자동으로 띄우므로 별도 서버 실행이 필요 없습니다.
 
 E2E용 브라우저는 `bun install`이 함께 내려받습니다. `postinstall`의 `scripts/install-playwright-browser.ts`가 설치된 `@playwright/test` 버전에 맞는 Chromium을 받고, 이미 있으면 바로 끝납니다. CI와 Vercel에서는 건너뜁니다. 설치 중 실패했다는 경고가 나오면 직접 받습니다.
@@ -66,7 +67,7 @@ bunx playwright install chromium
 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium bun run test:e2e
 ```
 
-`async` Server Component는 Vitest가 아직 지원하지 않으므로 E2E로 검증합니다.
+`async` Server Component는 함수로 직접 호출해 반환된 화면을 그리는 방식으로 Vitest에서 검증합니다(`app/pages.test.tsx` 참고). 브라우저를 거쳐야 하는 변환 흐름은 E2E(`e2e/converter.spec.ts`)로 검증합니다.
 
 - **런타임 검증(에이전트용)**: [agent-browser](https://github.com/vercel-labs/agent-browser). 에이전트가 `next-dev-loop` 스킬로 실행 중인 앱을 직접 조작해 변경을 확인할 때 씁니다. 프로젝트 의존성이 아니므로 한 번 전역으로 설치합니다.
 
