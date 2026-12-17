@@ -47,7 +47,6 @@ supabase db push --remote
 | `bun run typecheck` | `tsc --noEmit` 타입 검사 |
 | `bun run test` | Vitest 단위/컴포넌트 테스트 1회 실행 |
 | `bun run test:watch` | Vitest watch 모드 |
-| `bun run test:coverage` | 커버리지 측정. statements·branches·functions·lines가 90% 미만이면 실패 |
 | `bun run test:e2e` | Playwright E2E 테스트 실행 |
 
 ## 테스트
@@ -67,7 +66,7 @@ bunx playwright install chromium
 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium bun run test:e2e
 ```
 
-`async` Server Component는 함수로 직접 호출해 반환된 화면을 그리는 방식으로 Vitest에서 검증합니다(`app/pages.test.tsx` 참고). 브라우저를 거쳐야 하는 변환 흐름은 E2E(`e2e/converter.spec.ts`)로 검증합니다.
+`async` Server Component는 Vitest가 아직 지원하지 않으므로 E2E로 검증합니다.
 
 - **런타임 검증(에이전트용)**: [agent-browser](https://github.com/vercel-labs/agent-browser). 에이전트가 `next-dev-loop` 스킬로 실행 중인 앱을 직접 조작해 변경을 확인할 때 씁니다. 프로젝트 의존성이 아니므로 한 번 전역으로 설치합니다.
 
