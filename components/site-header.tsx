@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { LogoutButton } from "@/components/logout-button";
+import { NavLink } from "@/components/nav-link";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
@@ -28,12 +29,8 @@ export async function SiteHeader() {
       <nav className="flex items-center gap-1">
         {signedIn ? (
           <>
-            <Link
-              href="/settings"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
-            >
-              설정
-            </Link>
+            <NavLink href="/saved">저장한 글</NavLink>
+            <NavLink href="/settings">설정</NavLink>
             <LogoutButton />
           </>
         ) : (
